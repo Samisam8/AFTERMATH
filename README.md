@@ -58,7 +58,7 @@ src/core/{Game,GameState,SceneManager,Camera,InputManager,EventBus,Particles,Eff
 src/player/{Player,Movement,Abilities}.js
 src/physics/{Physics2D,Collision,CollisionLayers}.js
 src/echo/{EchoRecorder,EchoPlayback,EchoManager}.js
-src/world/{LevelManager,Platform,WorldEvents,Footer,Switch,EnergyDevice,ResonanceNode,Gate,ExitPortal,Background}.js   (see note below)
+src/world/{LevelManager,Platform,WorldEvents,Switch,EnergyDevice,ResonanceNode,Gate,ExitPortal,Background}.js
 src/world/levels/{index,stage01,stage02,stage03,stage04,stage05}.js
 src/traps/{TrapManager,FakeFloor,MovingWall,PhantomPlatform,GravityTrap}.js
 src/resonance/{ResonanceManager,ChainReaction}.js
@@ -68,8 +68,6 @@ src/audio/AudioManager.js
 src/ui/{dom,settingsUI,MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls}.js
 docs/{BRIEF,GDD,TECHNICAL_SPEC,ROADMAP,TESTING}.md
 ```
-
-`src/world/` contains `LevelManager.js`, `Platform.js`, `WorldEvents.js`, `ExitPortal.js`, `Background.js`, `Switch.js`, `EnergyDevice.js`, `ResonanceNode.js` and `Gate.js` (there is no `Footer.js`; that name in the line above is a typo kept out of the real tree).
 
 ## Documentation
 

@@ -4,7 +4,7 @@ This file lists only tests that were really run, with their real results. Nothin
 
 ## 1. Environment
 
-- Node v24.22.1, npm 11.19.1, Linux x86_64 (cloud sandbox).
+- Node v24.22.1, npm 11.17.1, Linux x86_64 (cloud sandbox).
 - Browser: Chromium "headless shell" 161.0.8219.4 driven by `playwright-core` 1.66.1.
 - WebGL: software rendering (ANGLE + SwiftShader), because the sandbox has no GPU. Frame rates reported here are therefore **not** representative of real hardware.
 - Game served two ways: the Vite dev server (`npm run dev`) and the production build through `vite preview` (`npm run build`, port 4173). The final results below are from the **production build**.
@@ -128,7 +128,7 @@ Screenshots were taken by the test scripts and looked at:
 - **Director events not covered by a test:** `reveal-hidden`, `hint-rhythm`, `echo-hint`, `jump-hint`, `mercy-wall`, `mercy-phantom`, `hint-wall`, `energy-mercy`, `gravity-hint`. They use the same condition and fire code as the events that were tested (`mercy-fake`, `arm-floor`), but they were not each triggered in a test. The `revealRoute` and `activatePlatform` actions are implemented and were not exercised by a test (no stage data uses `activatePlatform`).
 - **Echo–echo intersection Resonance trigger** (+8 energy, small pulse) is implemented and was not triggered in a test, because no tested route made two echoes touch within 0.75 units.
 - **Frame-rate independence** was reasoned from the fixed-timestep design and observed indirectly (the same script passed at ~52 fps and at ~25 fps), not measured with a dedicated jitter test.
-- **Deployment.** The GitHub Pages workflow was added; whether the live URL works depends on Pages being enabled for the repository (see the repository history / the final report).
+- **Deployment.** The GitHub Pages workflow was added; whether the live URL works depends on Pages being enabled for the repository (see TESTING section 8 in the repository history / the final report).
 
 ## 8. How to repeat the tests
 
