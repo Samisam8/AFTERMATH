@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import { roundedRectGeometry, roundedRectLineGeometry, clamp, COLORS } from '../core/Visuals.js';
+
+const PAD_H = 0.26;
+const HOLD_AFTER_RELEASE = 0.12;
+
+/**
+ * Switch — a pressure plate. Active while the player or any echo stands on it.
+ *
+ * The trigger zone is a box just above the pad, sized so that a body walking
+ * or standing on the plate overlaps it, but a body jumping high above it does
+ * not. A short `engaged` linger after release lets a door finish opening when
+ * the hand-off between player and echo is tight.
+ */
+export class Switch {
+  constructor(def, ctx) {
+    this.def = def;
+    this.ctx = ctx;
+    this.id = def.id;
+    this.groupName = def.group || def.id;
+    this.w = def.w ?? 2.4;
+    this.left = def.x;
+    this.top = def.top;
+    this.cx = def.x + this.w / 2;
+    this.zone = { x: this.cx, y: this.top + 0.42, hw: this.w / 2 - 0.04, hh: 0.5 };
+
+    this.active = false; // a body is on the plate right now
+    this.engaged = false; // active or within the linger window
+    this.hold = 0;
+    this.pressAnim = 0;
+
+    this._buildVisuals(ctx);
+  }
+
+  _buildVisuals(ctx) {
+    const { materials } = ctx;
+    const r = 0.08;
+    const baseMat = materials.get('switch-base', () => new THREE.MeshBasicMaterial({ color: 0x0f1730 }));
+    const padMat = materials.get('switch-pad', () => new THREE.MeshBasicMaterial({ color: 0x24335f }));
+    this.ringMat = new THREE.LineBasicMaterial({ color: COLORS.cyan, transparent: true, opacity: 0.95 });
+    this.lightMat = new THREE.MeshBasicMaterial({ color: COLORS.cyan, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+
+    this.group = new THREE.Group();
+    this.group.position.set(this.cx, this.top, 0.6);
+
+    const base = new THREE.Mesh(roundedRectGeometry(this.w + 0.24, PAD_H + 0.08, r), baseMat);
+    base.position.y = -0.04;
+    this.group.add(base);
+
+    this.pad = new THREE.Group();
+    const padMesh = new THREE.Mesh(roundedRectGeometry(this.w, PAD_H, r), padMat);
+    padMesh.position.y = PAD_H / 2;
+    const ring = new THREE.LineLoop(roundedRectLineGeometry(this.w, PAD_H, r), this.ringMat);
+    ring.position.set(0, PAD_H / 2, 0.02);
+    const light = new THREE.Mesh(new THREE.PlaneGeometry(this.w * 0.62, 0.07), this.lightMat);
+    light.position.set(0, PAD_H - 0.02, 0.03);
+    this.pad.add(padMesh, ring, light);
+    this.group.add(this.pad);
+
+    ctx.parent.add(this.group);
+  }
+
+  /** Called every fixed step by WorldEvents. */
+  engage(active, byEcho, dt) {
+    if (active !== this.active) {
+      this.active = active;
+      const c = this.ctx;
+      if (active) {
+        this.pressAnim = 1;
+        c.bus.emit('switch:changed', { id: this.id, group: this.groupName, active: true, byEcho, x: this.cx, y: this.top });
+        c.effects.ring(this.cx, this.top + 0.3, COLORS.gold, { r0: 0.3, r1: 1.7, dur: 0.4, width: 0.14 });
+        c.particles.burst(this.cx, this.top + 0.25, 10, COLORS.gold, 3, 0.4, { dirY: 1, spread: 1.2 });
+        if (c.score) c.score.add(50, 'switch', this.cx, this.top + 0.3);
+      } else {
+        c.bus.emit('switch:changed', { id: this.id, group: this.groupName, active: false, byEcho, x: this.cx, y: this.top });
+      }
+    }
+    if (active) this.hold = HOLD_AFTER_RELEASE;
+    else if (this.hold > 0) this.hold = Math.max(0, this.hold - dt);
+    this.engaged = active || this.hold > 0;
+  }
+
+  updateVisual(dt, time) {
+    this.pressAnim = Math.max(0, this.pressAnim - dt * 5);
+    const down = clamp(1 - this.pressAnim, 0, 1);
+    this.pad.position.y = -0.055 * down;
+    const c = this.active ? COLORS.gold : COLORS.cyan;
+    this.ringMat.color.setHex(c);
+    this.lightMat.color.setHex(c);
+    this.lightMat.opacity = 0.55 + 0.35 * Math.sin(time * 5 + this.cx);
+  }
+
+  dispose() {
+    if (this.group.parent) this.group.parent.remove(this.group);
+    this.group.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+    });
+    this.ringMat.dispose();
+    this.lightMat.dispose();
+  }
+}
