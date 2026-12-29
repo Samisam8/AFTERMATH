@@ -1,0 +1,1004 @@
+/* =====================================================================
+   game.css — HUD, hints/toasts, pause, death & results screens,
+              touch controls, rotation hint
+   ===================================================================== */
+
+/* ------------------------------------------------------------- HUD */
+
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.hud.is-active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.hud-top {
+  position: absolute;
+  top: calc(10px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  right: calc(12px + var(--safe-right));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 160, 255, 0.16);
+  background: rgba(9, 14, 30, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+
+.hud-label em {
+  margin-left: 4px;
+  font-style: normal;
+  color: var(--cyan);
+}
+
+.hud-stage-num {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--cyan);
+}
+
+.hud-stage-name {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #d5e2ff;
+}
+
+.hud-score-value {
+  min-width: 46px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--gold);
+  text-align: right;
+}
+
+.hud-combo {
+  display: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 209, 102, 0.5);
+  background: rgba(255, 209, 102, 0.16);
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.hud-combo.show {
+  display: inline-block;
+  animation: comboPop 0.3s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.hud-combo.tier-double {
+  color: var(--cyan);
+  background: rgba(39, 229, 255, 0.14);
+  border-color: rgba(39, 229, 255, 0.55);
+}
+
+.hud-combo.tier-triple {
+  color: #c58bff;
+  background: rgba(168, 85, 247, 0.18);
+  border-color: rgba(168, 85, 247, 0.6);
+}
+
+.hud-combo.tier-mega {
+  color: var(--orange);
+  background: rgba(255, 159, 67, 0.16);
+  border-color: rgba(255, 159, 67, 0.6);
+}
+
+.hud-combo.tier-ultra {
+  color: #ffffff;
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.35), rgba(255, 70, 93, 0.35));
+  border-color: #ffffff;
+}
+
+@keyframes comboPop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.hud-spacer {
+  flex: 1 1 auto;
+}
+
+.echo-pips {
+  display: flex;
+  gap: 5px;
+}
+
+.pip {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid rgba(130, 150, 200, 0.45);
+  border-radius: 3px;
+  background: transparent;
+  transform: rotate(45deg);
+  transition: background 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.pip.on.pip-0 {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+}
+
+.pip.on.pip-1 {
+  background: var(--purple);
+  border-color: var(--purple);
+  box-shadow: 0 0 10px var(--purple);
+}
+
+.pip.on.pip-2 {
+  background: var(--orange);
+  border-color: var(--orange);
+  box-shadow: 0 0 10px var(--orange);
+}
+
+.rec-meter {
+  width: 44px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(120, 140, 190, 0.22);
+  overflow: hidden;
+}
+
+.rec-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan), var(--purple));
+}
+
+.rec-label {
+  min-width: 42px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+}
+
+.hud.rec-full .rec-label {
+  color: var(--orange);
+  animation: blink 0.8s steps(2) infinite;
+}
+
+.hud.no-echo .hud-echoes {
+  opacity: 0.55;
+}
+
+.hud.no-echo .rec-label {
+  color: var(--muted);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.energy-bar {
+  position: relative;
+  width: 120px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(120, 140, 190, 0.2);
+  overflow: hidden;
+  transition: box-shadow 0.2s ease;
+}
+
+.energy-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--purple), var(--gold));
+  transition: width 0.2s ease;
+}
+
+.energy-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: rgba(8, 11, 22, 0.85);
+}
+
+.hud.energy-ready .energy-bar {
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.55);
+}
+
+.hud.energy-ready .hud-energy .hud-label em {
+  color: var(--gold);
+}
+
+.hud-time-value {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #cfdcff;
+}
+
+.hud-pause {
+  pointer-events: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(39, 229, 255, 0.35);
+  background: rgba(9, 14, 30, 0.8);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-pause span {
+  display: block;
+  width: 5px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--cyan);
+}
+
+.hud-pause:hover,
+.hud-pause:focus-visible {
+  border-color: var(--cyan);
+  box-shadow: 0 0 16px rgba(39, 229, 255, 0.4);
+  outline: none;
+}
+
+.hud-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + var(--safe-bottom));
+  max-width: min(680px, 88vw);
+  padding: 10px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(39, 229, 255, 0.22);
+  background: rgba(8, 12, 26, 0.84);
+  color: #dbe7ff;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.hud-hint.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.hud-hint.director {
+  border-color: rgba(255, 159, 67, 0.55);
+  color: #ffe3c4;
+  box-shadow: 0 0 22px rgba(255, 159, 67, 0.18);
+}
+
+.hud-toast {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  max-width: 90vw;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(39, 229, 255, 0.5);
+  background: rgba(8, 12, 26, 0.86);
+  color: var(--cyan);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.9);
+}
+
+.hud-toast.show {
+  animation: toastIn 1.7s ease-out forwards;
+}
+
+@keyframes toastIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+  20% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -62%) scale(0.98);
+  }
+}
+
+.hud-toast.tone-gold {
+  color: var(--gold);
+  border-color: rgba(255, 209, 102, 0.6);
+}
+
+.hud-toast.tone-red {
+  color: #ff9aa8;
+  border-color: rgba(255, 70, 93, 0.6);
+}
+
+.hud-toast.tone-purple {
+  color: #d4a8ff;
+  border-color: rgba(168, 85, 247, 0.65);
+}
+
+.hud-toast.tone-cyan {
+  color: var(--cyan);
+}
+
+.hud-toast.tone-orange {
+  max-width: min(80vw, 560px);
+  border-radius: 14px;
+  border-color: rgba(255, 159, 67, 0.65);
+  color: #ffc38a;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-align: center;
+  white-space: normal;
+}
+
+/* Below ~1100 px the full HUD bar (stage name + timer included) no longer fits,
+   so the stage name and the timer chip are dropped first. */
+@media (max-width: 1100px) {
+  .hud-stage-name,
+  .hud-time {
+    display: none;
+  }
+
+  .hud-chip {
+    height: 38px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .energy-bar {
+    width: 84px;
+  }
+
+  .rec-meter {
+    width: 30px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hud-chip.hud-echoes .rec-meter,
+  .hud-chip.hud-echoes .rec-label {
+    display: none;
+  }
+
+  .hud-score-value {
+    min-width: 34px;
+    font-size: 17px;
+  }
+
+  .hud-stage-num {
+    font-size: 15px;
+  }
+
+  .hud-top {
+    gap: 6px;
+  }
+}
+
+/* ------------------------------------------------------------- pause */
+
+.pause-panel {
+  width: min(480px, 94vw);
+}
+
+.mini-stats {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 4px 0 6px;
+}
+
+.mini-stats div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 160, 255, 0.12);
+  background: rgba(8, 12, 26, 0.6);
+}
+
+.mini-stats span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+
+.mini-stats b {
+  font-size: 17px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-compact {
+  margin-top: 14px;
+}
+
+.settings-compact .setting-row {
+  min-height: 40px;
+}
+
+.pause-controls {
+  margin: 12px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------- death & results */
+
+.death-panel,
+.results-panel {
+  width: min(620px, 94vw);
+}
+
+.death-glyph {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  margin: 0 auto 8px;
+}
+
+.dg-ring {
+  position: absolute;
+  inset: 6px;
+  border: 3px solid var(--red);
+  border-radius: 50%;
+  box-shadow: 0 0 24px rgba(255, 70, 93, 0.55), inset 0 0 14px rgba(255, 70, 93, 0.3);
+  animation: glyphBreak 0.7s cubic-bezier(0.3, 0.9, 0.4, 1) both;
+}
+
+.death-glyph::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 16px var(--red);
+  animation: glyphCore 0.7s ease-out both;
+}
+
+.dg-shard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--red);
+  opacity: 0;
+  animation: shardOut 0.8s ease-out 0.1s both;
+}
+
+.dg-shard.s1 {
+  --tx: -42px;
+  --ty: -30px;
+}
+
+.dg-shard.s2 {
+  --tx: 46px;
+  --ty: -22px;
+}
+
+.dg-shard.s3 {
+  --tx: 8px;
+  --ty: 44px;
+}
+
+@keyframes glyphBreak {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  35% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.55);
+    opacity: 0.25;
+  }
+}
+
+@keyframes glyphCore {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  60% {
+    transform: scale(1.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+@keyframes shardOut {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) rotate(160deg);
+    opacity: 0;
+  }
+}
+
+.death-reason {
+  max-width: 88%;
+  margin: 0 auto 8px;
+  font-size: 16px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: #ffd7dd;
+}
+
+.death-meta {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.death-meta b {
+  color: var(--white);
+}
+
+.results-screen.mode-complete {
+  background: radial-gradient(ellipse at center, rgba(255, 209, 102, 0.1), rgba(4, 7, 16, 0.8) 72%);
+}
+
+.results-panel .stars {
+  margin: 2px 0 16px;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.result-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(120, 160, 255, 0.13);
+  background: rgba(8, 12, 26, 0.62);
+}
+
+.result-cell span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+}
+
+.result-cell b {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--white);
+}
+
+.result-cell em {
+  min-height: 12px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+}
+
+.result-grid .result-cell:first-child b {
+  color: var(--gold);
+}
+
+.results-finale {
+  margin: 14px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+
+/* ------------------------------------------------------------- touch controls */
+
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  display: none;
+  pointer-events: none;
+}
+
+body.touch-mode[data-state='playing'] .touch-controls,
+body.touch-mode[data-state='dying'] .touch-controls {
+  display: block;
+}
+
+.touch-cluster {
+  position: absolute;
+  bottom: calc(14px + var(--safe-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.touch-move {
+  left: calc(14px + var(--safe-left));
+}
+
+.touch-actions {
+  right: calc(14px + var(--safe-right));
+}
+
+.touch-btn {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 2px solid rgba(39, 229, 255, 0.45);
+  border-radius: 50%;
+  background: rgba(10, 17, 36, 0.55);
+  color: var(--cyan);
+  font-family: var(--font);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease;
+}
+
+.touch-btn.is-down {
+  background: rgba(39, 229, 255, 0.28);
+  border-color: var(--cyan);
+  transform: scale(0.94);
+}
+
+.touch-jump {
+  width: 92px;
+  height: 92px;
+  border-color: rgba(255, 209, 102, 0.65);
+  color: var(--gold);
+}
+
+.touch-jump.is-down {
+  background: rgba(255, 209, 102, 0.3);
+  border-color: var(--gold);
+}
+
+.touch-echo {
+  border-color: rgba(168, 85, 247, 0.65);
+  color: #d4a8ff;
+}
+
+.touch-echo.is-down {
+  background: rgba(168, 85, 247, 0.32);
+  border-color: var(--purple);
+}
+
+.touch-reso {
+  width: 64px;
+  height: 64px;
+  border-color: rgba(255, 159, 67, 0.65);
+  color: var(--orange);
+}
+
+.touch-reso.is-down {
+  background: rgba(255, 159, 67, 0.3);
+  border-color: var(--orange);
+}
+
+.touch-left,
+.touch-right {
+  width: 76px;
+  height: 76px;
+}
+
+.touch-label {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.ico {
+  display: block;
+}
+
+.ico-left {
+  width: 0;
+  height: 0;
+  border-top: 11px solid transparent;
+  border-bottom: 11px solid transparent;
+  border-right: 16px solid currentColor;
+}
+
+.ico-right {
+  width: 0;
+  height: 0;
+  border-top: 11px solid transparent;
+  border-bottom: 11px solid transparent;
+  border-left: 16px solid currentColor;
+}
+
+.ico-jump {
+  width: 0;
+  height: 0;
+  border-left: 13px solid transparent;
+  border-right: 13px solid transparent;
+  border-bottom: 20px solid currentColor;
+}
+
+.ico-echo {
+  width: 18px;
+  height: 18px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.22);
+}
+
+.ico-reso {
+  width: 16px;
+  height: 16px;
+  border: 3px solid currentColor;
+  border-radius: 4px;
+  transform: rotate(45deg);
+}
+
+body.touch-mode .hud-hint {
+  bottom: calc(112px + var(--safe-bottom));
+  font-size: 13px;
+}
+
+.rotate-hint {
+  position: absolute;
+  left: 50%;
+  top: calc(58px + var(--safe-top));
+  z-index: 18;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 159, 67, 0.5);
+  background: rgba(8, 12, 26, 0.84);
+  color: #ffd9b0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  body.touch-mode .rotate-hint {
+    display: flex;
+  }
+}
+
+.rotate-icon {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--orange);
+  border-left-color: transparent;
+  border-radius: 3px;
+  transform: rotate(-20deg);
+}
+
+@media (max-height: 470px) {
+  .touch-btn {
+    width: 62px;
+    height: 62px;
+  }
+
+  .touch-jump {
+    width: 80px;
+    height: 80px;
+  }
+
+  .touch-reso {
+    width: 56px;
+    height: 56px;
+  }
+
+  .touch-left,
+  .touch-right {
+    width: 66px;
+    height: 66px;
+  }
+
+  .touch-cluster {
+    bottom: calc(8px + var(--safe-bottom));
+    gap: 10px;
+  }
+
+  body.touch-mode .hud-hint {
+    bottom: calc(94px + var(--safe-bottom));
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .hud-hint {
+    padding: 7px 14px;
+    font-size: 13px;
+  }
+
+  .panel {
+    padding: 16px 18px 14px;
+  }
+
+  .panel-title {
+    margin-bottom: 8px;
+  }
+
+  .panel-actions {
+    margin-top: 10px;
+    gap: 8px;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 8px 20px;
+  }
+
+  .btn-hero {
+    min-height: 60px;
+  }
+
+  .stars-big .star {
+    width: 36px;
+    height: 36px;
+  }
+
+  .result-cell {
+    padding: 8px;
+  }
+
+  .result-cell b {
+    font-size: 19px;
+  }
+
+  .death-glyph {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+@media (max-width: 380px) {
+  .result-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ------------------------------------------------- narrow portrait phones
+   The HUD bar is too wide for a 360-430 px portrait viewport, so it wraps into
+   two rows: stage / score / pause on the first row, echo pips and the
+   Resonance meter on the second. The rotate hint moves below both rows. */
+@media (max-width: 640px) {
+  .hud-top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .hud-spacer {
+    display: none;
+  }
+
+  .hud-chip.hud-stage {
+    order: 1;
+  }
+
+  .hud-chip.hud-score {
+    order: 2;
+  }
+
+  .hud-pause {
+    order: 3;
+    margin-left: auto;
+  }
+
+  .hud-chip.hud-echoes {
+    order: 4;
+  }
+
+  .hud-chip.hud-energy {
+    order: 5;
+  }
+
+  .hud-chip.hud-energy .energy-bar {
+    width: 96px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  .rotate-hint {
+    top: calc(108px + var(--safe-top));
+  }
+}
