@@ -1,0 +1,164 @@
+# AFTERMATH – THE WORLD BETRAYS YOU · Technical Specification (Prototype 0.1)
+
+## 1. Overview
+
+A static, dependency-light browser game. One HTML page loads a single ES module (`src/main.js`) that boots `Game`. `Game` owns the state machine and the fixed-timestep loop; every other module has one job and talks to the rest through a small API or the `EventBus` on the game instance.
+
+```
+index.html
+  #stage-layer  -> WebGL canvas (Three.js renderer)
+  #fx-layer     -> CSS effect layers (gravity frame, damage/reward flash)
+  #ui-root      -> DOM UI: menu, HUD, pause, results, touch controls
+```
+
+Runtime dependencies: `three`. Dev dependency: `vite`. No other packages.
+
+## 2. Module map
+
+| Area | Files | Responsibility |
+| --- | --- | --- |
+| Core | `core/Game.js` | state machine (menu / playing / paused / dying / dead / complete / results), input routing, fixed-step `step(dt)`, render, settings, navigation |
+| | `core/GameState.js` | state name constants |
+| | `core/EventBus.js` | tiny pub/sub (`on`, `off`, `emit`) |
+| | `core/InputManager.js` | keyboard and virtual (touch) actions: `left, right, jump, echo, resonance`; `down()`, `consume()` edges, `setActive()` |
+| | `core/SceneManager.js` | renderer, scene, resize, background, camera controller |
+| | `core/Camera.js` | orthographic camera: shows 14 world units vertically in landscape, follows the player with look-ahead and bounds, shake, zoom punch, snap |
+| | `core/Particles.js` | pooled additive point particles (trail, burst, shards) |
+| | `core/Effects.js` | additive rings and line flashes |
+| | `core/MaterialCache.js` | shared material cache per stage (disposed on unload) |
+| | `core/Visuals.js` | colours, easing, neutral helpers, rounded-rect geometry builders, glow sprite texture |
+| Player | `player/Movement.js` | tuning table (frozen) |
+| | `player/Abilities.js` | jump state data: coyote, buffer, double jump, jump cut flag |
+| | `player/Player.js` | orb visuals, `update(dt, input, physics, recorder)`, gravity sign, trail, squash and stretch |
+| Physics | `physics/Physics2D.js` | `Body`, axis-separated AABB solver, one-way platforms, moving-platform carry, skin width |
+| | `physics/Collision.js` | overlap and distance helpers, `boxFromTopLeft` |
+| | `physics/CollisionLayers.js` | layer bits and the dynamic mask |
+| Echo | `echo/EchoRecorder.js` | 30 Hz recorder with events, 12 s cap, 0.3 s minimum |
+| | `echo/EchoPlayback.js` | deterministic replay + 4 s hold + fade, body for sensors, visuals |
+| | `echo/EchoManager.js` | up to 3 echoes, eviction, colour order, creation feedback |
+| World | `world/LevelManager.js` | builds a stage from data, drives kinematics and interactions, hints, timing targets, full unload |
+| | `world/Platform.js` | solid / soft / metal / moving / hidden platforms |
+| | `world/WorldEvents.js` | switches, groups, gates, devices, Receivers, portal |
+| | `world/Switch.js`, `world/EnergyDevice.js`, `world/ResonanceNode.js`, `world/Gate.js`, `world/ExitPortal.js` | individual actors |
+| | `world/Background.js` | parallax grid, glow blobs, dust, drifting shapes |
+| | `world/levels/*.js` | stage data (five stages + index) |
+| Traps | `traps/TrapManager.js` | creates traps, `get(id)`, `arm(id)`, `adjustTiming(id, opts)`, reset, dispose |
+| | `traps/FakeFloor.js`, `traps/MovingWall.js`, `traps/PhantomPlatform.js`, `traps/GravityTrap.js` | the four trap types |
+| Resonance | `resonance/ResonanceManager.js` | energy, combo, tiers, triggers, score and energy hooks |
+| | `resonance/ChainReaction.js` | pulses, ring growth, node hits, link relay |
+| Director | `director/TrollDirector.js` | rule-based observation and stage-listed events |
+| Progression | `progression/SaveManager.js` | versioned LocalStorage save with migration and memory fallback |
+| | `progression/ScoreManager.js` | score, multiplier, star rating, completion bonus |
+| Audio | `audio/AudioManager.js` | procedural Web Audio sounds bound to bus events, master gain, mute |
+| UI | `ui/MainMenu.js`, `ui/HUD.js`, `ui/PauseMenu.js`, `ui/ResultsScreen.js`, `ui/TouchControls.js`, `ui/settingsUI.js`, `ui/dom.js` | DOM UI modules |
+
+## 3. Game loop and fixed timestep
+
+`Game.loop(now)` runs on `requestAnimationFrame`:
+
+- Frame delta is clamped to 0.1 s.
+- In `PLAYING`, `DYING` and `COMPLETE` the accumulator feeds fixed steps of `FIXED_DT = 1/120 s`, at most `MAX_STEPS = 8` per frame; extra backlog is dropped.
+- `PAUSED`, `DEAD`, `RESULTS` and `MENU` do not advance the simulation.
+
+One `step(dt)` in `PLAYING`, in order:
+
+1. `gameTime += dt`, `runTime += dt`; consume one-shot `echo` and `resonance` presses.
+2. `level.updateKinematics(dt)` — moving platforms, moving walls (may push the player).
+3. `player.update(dt, input, physics, recorder)` — horizontal accel/brake, jump state machine, gravity, `physics.moveBody`, landing.
+4. `echoes.update(dt)` — replay timelines, hold, expiry.
+5. `level.updateInteractions(dt, time)` — switches and groups, signal gates, energy devices, traps, hints, exit portal, then `resonance.update(dt, activeEchoes)` (echo–echo intersections, chain pulses).
+6. `director.update(dt)`.
+7. Kill plane (`y < stage.killY`) and `recorder.record(dt, player)`.
+
+`_damage()` switches to `DYING` for 0.7 s, then `DEAD` with the death panel. `_onPortal()` switches to `COMPLETE` for 0.95 s of celebration, then `RESULTS`.
+
+Rendering (`render(dt, time)`) is presentation only: particles, effects, echo visuals, player visuals, platform visuals, camera, background, `scene.render()`, HUD update.
+
+## 4. Physics
+
+- Bodies are centre-based AABBs: `{x, y, hw, hh, vx, vy, layer, mask}`. A pair collides when both `(p.mask & body.layer)` and `(body.mask & p.layer)` are non-zero.
+- Layers: `WORLD 1`, `PLATFORM 2`, `TRAP 4`, `GATE 8`, `PLAYER 16`, `ECHO 32`, `ZONE 64`. Dynamic bodies use `DYNAMIC_MASK = WORLD | PLATFORM | TRAP | GATE`.
+- `moveBody(body, dt)` resolves X first, then Y. If the body stands on a moving platform (`body.ground`), the platform's per-step delta is added first. Contacts zero the velocity component and set `touchDown / touchUp / hitWall / ground`.
+- **One-way platforms** (`oneWay: true`, used by the thin soft platforms of stage 01) are skipped by the horizontal sweep; the vertical sweep catches them only when the body moves down and its previous bottom was above the platform top (`prevY - hh >= top - 0.03`).
+- **Skin width.** Wall and ceiling overlap tests use `SKIN = 0.002` less than the exact half-extent sum. Without it, a body resting exactly on a platform touches it at `|dy| === hh + p.hh`, and float rounding (for example `top 1.2 - h/2 0.4 = 0.7999999999999999`) could make that touch look like an overlap, so the horizontal sweep would snap the body to the platform's side face.
+- `isFree(body, x, y, exclude)` answers "can this body stand here" and is used by the moving-wall push logic and the Director.
+- Kill plane: `player.body.y < stage.killY` → death reason "You fell into the void."
+- Placing the player at a spawn (`Player.placeAt`) probes down up to 1.2 units for a floor.
+
+## 5. Echo timeline
+
+`EchoRecorder` keeps `{t, x, y, rot, vx, vy, grounded, jumps, jumpSeq}` samples every `1/30 s` plus `events` (`jump`, `double`, `land`). `stop()` returns `{samples, events, duration}` (or `null` when shorter than `minDuration`).
+
+`EchoPlayback` stores the data and advances a clock by `dt`. Position and rotation are linearly interpolated between the two samples around the clock. When the clock passes `duration`, the echo enters the hold phase for `ECHO_HOLD_TIME = 4.0 s` at the final pose, then fades for 0.6 s and is removed by `EchoManager`. The echo exposes a sensor `body` (`{x, y, hw: 0.4, hh: 0.45}`) used by switch zones, energy pillar zones and Resonance echo–echo distance checks. Echoes never enter the physics solver.
+
+## 6. World triggers
+
+- **Switch:** zone above the pad (`hw = w/2 - 0.04`, `hh = 0.5`). `active` while any body (player or echo) overlaps; `engaged = active` plus a 0.12 s linger.
+- **Switch groups:** a gate with `mode: 'switch'` and a matching `group` opens while every switch in its group is engaged. `stayOpen` is a grace timer; the slab's physics body is removed from collision while open and restored when closed. When all switches become `active` at the same time, `resonance.onSwitchGroup()` fires (+10 energy, small pulse, combo +1).
+- **Signal gates:** `mode: 'signal'` with `gate` and `required`. Open while at least `required` Receivers with that `gate` tag are active. They stay open for the rest of the attempt.
+- **Energy pillar:** zone `w/2 + 0.18` wide and 0.95 high above the floor. Any body charges it at `1 / chargeTime` per second; when complete it emits `energy` (default 25), starts its cooldown, scores +25 and tells `resonance.onDeviceCharged()`. Two different pillars completed within 6 s fire a sequence pulse (+1 combo, +10 energy effectively from the pillar but combo via the sequence).
+- **Exit portal:** overlap with the player triggers `onComplete` once.
+- **Gate geometry convention:** level data gives the floor level in `top` and the height in `h`; the slab spans `[top, top + h]`. **GravityTrap** uses the same convention for its trigger zone.
+
+## 7. Resonance chain algorithm
+
+`ChainReaction` stores pulses `{x, y, r0, r1, t, dur, links, depth, hit:Set, source}`. `update(dt)` advances `t`; radius is `r0 + (r1 - r0) * easeOutCubic(clamp(t / dur))`. For each node not yet in `p.hit`:
+
+- `chainOnly` nodes are skipped unless the pulse has `links`.
+- A pulse with `links` only touches nodes listed in `links`.
+- A hit needs `distance(node, pulse) <= radius`. The node is added to `p.hit`. If it is already `active`, nothing else happens.
+
+Otherwise the node is lit (`node.signal()`), `chainCount` increases (window 2.5 s), and `ResonanceManager._onNodeSignal` escalates the combo (+1 → multiplier tier), adds `100 × multiplier` score, spawns particles and a ring, and emits `node:hit`. If the node has `links`, a child pulse is fired at the node with `delay 0.1 s`, `dur 0.42 s`, `radius = linkRadius`, `links = node.links`, `depth + 1` and the **same `hit` set**, which is what makes loops terminate. Visual rings are spawned by `Effects`.
+
+`ResonanceManager.update` also checks all pairs of active echoes: distance ≤ 0.75 triggers `_echoIntersect` (+8 energy, +1 combo, 2 s cooldown per pair).
+
+## 8. Troll Director
+
+`update(dt)` accumulates `time`, counts down the cooldown, ages the idle-jump window (2.6 s), tracks pacing reversals (direction flips within 5 units of an anchor; reset after moving more than 6 units) and per-event area timers for `timeInArea`. Stats come from bus events: `player:jump` (in-place when `|vx| < 1.6`), `player:died` (deaths and `trapFailures[trap]`), `echo:created`, `switch:changed` (echo presses).
+
+When `cooldown <= 0`, the player is alive and `firedCount < maxEvents`, events are tested in data order. The first event whose condition is met, that was not used in this attempt and whose action passes `_safeToFire()` fires. `_fire()` performs the action through `level.getPlatform`, `level.adjustTiming`, `traps.get` / `traps.arm`, `resonance.addEnergy` or a hint event, then marks it used, counts it, pushes to `fired` and sets the cooldown.
+
+`load(stage)` (new stage run) clears stats. `resetAttempt()` (respawn) clears used tricks, fired list, pacing, area timers and idle jumps, keeps `deaths` and `trapFailures`, and sets a 1.2 s respawn cooldown. No randomness is used anywhere.
+
+`Game` passes `trapAccess = { get(id), arm(id) }` that always resolves against the current `LevelManager.traps`, because the trap manager is rebuilt on every stage load.
+
+## 9. Save data
+
+LocalStorage key `aftermath.save.v1`:
+
+```json
+{
+  "version": 1,
+  "unlocked": 1,
+  "completed": { "01": true },
+  "stages": { "01": { "completed": true, "bestScore": 700, "bestTime": 7.9, "stars": 3, "deaths": 0, "maxCombo": 0 } },
+  "settings": { "sfx": true, "master": 0.8, "screenShake": true, "particles": true },
+  "updatedAt": 0
+}
+```
+
+`SaveManager.detectStorage()` probes LocalStorage with a write/remove; any exception yields `null` and `available = false` (memory-only session). `migrate(raw)` fills missing fields, clamps ranges, drops stages with a future version number and is the single place for future upgrades. `save()` catches quota or revoked-storage errors and falls back to memory. `recordResult()` only writes improvements and unlocks the next stage. `resetProgress()` keeps settings.
+
+## 10. Audio
+
+`AudioManager` creates the `AudioContext` lazily on the first `pointerdown` or `keydown` (`unlock()`), so nothing plays before a user gesture. Sounds are generated with oscillators, gain envelopes and a cached noise buffer: jump, double jump, land, echo create, echo blip, echo end, switch, device charge, gate, pulse, node hit, fake-floor warning and collapse, phantom warning, gravity warning, gravity flip and restore, death, completion, UI click, denied pulse. All are connected through one master gain (`master`, 0–1) and muted by the SOUND toggle (`sfx`). Settings changes are applied live and persisted.
+
+## 11. Rendering and performance
+
+- Single WebGL renderer, antialias on, pixel ratio capped at 2, orthographic camera. World objects are `MeshBasicMaterial` (no lights) with additive glow sprites and line loops; geometry and materials are shared per stage through `MaterialCache` and disposed in `LevelManager.unload()`.
+- Z layers: background −9…−3, level 0…1.3, effects 1.5, echoes 1.6, player 2.
+- Draw calls measured in the test run: 19–26 per frame in play (stage 01–05), 5 on the menu.
+- Particles are a single pooled `Points` object (800 particles); trails, bursts and shards reuse the pool.
+- Echoes, rings and particles are removed when finished; stage unload disposes every geometry and material and clears the physics world.
+- No per-frame allocations in the hot loops beyond small sensor arrays reused per step (`_playerBodies`, scratch array in `WorldEvents`).
+
+## 12. QA hooks
+
+- `window.aftermath` is the `Game` instance (used by the automated tests in `docs/TESTING.md`).
+- URL parameters: `?stage=1..5` starts that stage directly; `?menu=levels` or `?menu=settings` opens that menu view; `?touch=1` / `?touch=0` forces touch mode on or off.
+- `InputManager.setVirtual(action, bool)` is the same entry point the touch buttons use, so scripted input exercises the real gameplay path.
+
+## 13. Build and deployment
+
+- `vite.config.js`: `base: './'`, output `dist/`.
+- `.github/workflows/deploy.yml`: on push to `main` (or manual dispatch) → `npm ci`, `npm run build`, `actions/configure-pages`, `actions/upload-pages-artifact` (`dist/`), `actions/deploy-pages`. Permissions: `contents: read`, `pages: write`, `id-token: write`. Pages source must be set to **GitHub Actions**.
