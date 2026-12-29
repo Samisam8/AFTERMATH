@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+import { EchoPlayback, ECHO_HOLD_TIME } from './EchoPlayback.js';
+
+export const MAX_ECHOES = 3;
+
+/**
+ * EchoManager — owns up to three live echoes.
+ *
+ *  - create(data) turns a recording into an EchoPlayback and plays its creation
+ *    feedback. When a fourth echo is requested the oldest one is evicted first.
+ *  - Colors are reassigned by order after every change so the active echoes are
+ *    always Echo 1 cyan, Echo 2 purple, Echo 3 orange.
+ *  - update(dt) advances every timeline and removes finished echoes (their scene
+ *    objects are disposed, nothing accumulates).
+ *  - getBodies() exposes echo bodies for switches, energy devices and Resonance.
+ */
+export class EchoManager {
+  constructor({ parent, bus, effects, particles }) {
+    this.group = new THREE.Group();
+    this.group.name = 'echoes';
+    parent.add(this.group);
+    this.bus = bus;
+    this.effects = effects;
+    this.particles = particles;
+    /** @type {EchoPlayback[]} */
+    this.echoes = [];
+    this.seq = 0;
+    this.createdCount = 0; // total echoes created in this run (stats)
+  }
+
+  get count() {
+    return this.echoes.length;
+  }
+
+  create(data) {
+    let evicted = null;
+    while (this.echoes.length >= MAX_ECHOES) {
+      evicted = this.echoes.shift();
+      this._dispose(evicted, true);
+    }
+    const echo = new EchoPlayback(++this.seq, data, this.echoes.length, this.group, this.effects, this.particles);
+    this.echoes.push(echo);
+    this._recolor();
+    echo.playCreationFeedback(this.bus);
+    this.bus.emit('echo:created', {
+      id: echo.id,
+      colorIndex: echo.colorIndex,
+      color: echo.color,
+      x: echo.samples[0].x,
+      y: echo.samples[0].y,
+      duration: echo.duration,
+      active: this.echoes.length,
+      evicted: evicted ? evicted.id : null,
+    });
+    this.createdCount++;
+    return echo;
+  }
+
+  _recolor() {
+    for (let i = 0; i < this.echoes.length; i++) this.echoes[i].setColorIndex(i);
+  }
+
+  _dispose(echo, evicted) {
+    echo.destroy();
+    echo.done = true;
+    this.bus.emit('echo:ended', { id: echo.id, evicted: !!evicted });
+  }
+
+  update(dt) {
+    for (let i = this.echoes.length - 1; i >= 0; i--) {
+      const echo = this.echoes[i];
+      echo.update(dt, this.bus);
+      if (echo.done) {
+        this.echoes.splice(i, 1);
+        this._dispose(echo, false);
+        this._recolor();
+      }
+    }
+  }
+
+  renderVisual(dt, time) {
+    for (let i = 0; i < this.echoes.length; i++) this.echoes[i].renderVisual(dt, time);
+  }
+
+  /**
+   * Echo bodies for world sensors. Echoes are only "present" once started and
+   * while not sleeping.
+   */
+  getBodies() {
+    const out = [];
+    for (let i = 0; i < this.echoes.length; i++) {
+      const e = this.echoes[i];
+      if (!e.sleeping) out.push(e.body);
+    }
+    return out;
+  }
+
+  /** Echoes that are currently interactable (started, not sleeping). */
+  getActiveEchoes() {
+    const out = [];
+    for (let i = 0; i < this.echoes.length; i++) {
+      const e = this.echoes[i];
+      if (e.started && !e.sleeping && !e.done) out.push(e);
+    }
+    return out;
+  }
+
+  setSleeping(flag) {
+    for (let i = 0; i < this.echoes.length; i++) this.echoes[i].sleeping = flag;
+  }
+
+  /** Remove every echo (respawn, stage change, menu). */
+  clear(silent = false) {
+    while (this.echoes.length) {
+      const echo = this.echoes.pop();
+      echo.destroy();
+      echo.done = true;
+      if (!silent) this.bus.emit('echo:ended', { id: echo.id, evicted: true });
+    }
+  }
+
+  reset() {
+    this.clear(true);
+    this.seq = 0;
+    this.createdCount = 0;
+    this.holdTime = ECHO_HOLD_TIME;
+  }
+}
