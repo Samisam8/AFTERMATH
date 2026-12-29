@@ -120,7 +120,7 @@ Screenshots were taken by the test scripts and looked at:
 
 ## 7. Not tested (honest gaps)
 
-- **Real hardware.** No test on a physical phone, tablet, GPU machine, Safari, Firefox or Edge. Only headless Chromium with software WebGL was available.
+- **Real hardware.** No test on a physical phone, tablet, GPU machine, Safari, Firefox or Edge. Only Chromium with software WebGL was available.
 - **Sound by ear.** The audio tests confirm that the `AudioContext` is created after a gesture and runs, and that the sound toggle reaches the audio manager. Nobody listened to the sounds.
 - **Human play feel.** All completions were done by a scripted bot. No person played the stages. Stage lengths (the brief targets 30–90 s) were estimated from a first-time route, not measured with real players; the bot's times are much shorter than a human's.
 - **Long sessions / memory growth.** No soak test. Draw calls were measured once per stage at the start (19–26) and on the menu (5).
@@ -129,11 +129,11 @@ Screenshots were taken by the test scripts and looked at:
 - **Echo–echo intersection Resonance trigger** (+8 energy, small pulse) is implemented and was not triggered in a test, because no tested route made two echoes touch within 0.75 units.
 - **Frame-rate independence** was reasoned from the fixed-timestep design and observed indirectly (the same script passed at ~52 fps and at ~25 fps), not measured with a dedicated jitter test.
 
-## 8. GitHub Pages deployment (checked, not a browser run)
+## 8. GitHub Pages deployment (checked)
 
-- Workflow `Deploy to GitHub Pages` (`.github/workflows/deploy.yml`) ran on every push to `main`. An early run failed only because `src/player/` and `src/physics/` were pushed later than the files that import them. After those files were pushed, run 24 (`48e313d`) and run 25 (`1f1b59e`) both finished with conclusion `success`.
-- `https://samisam8.github.io/AFTERMATH/` answered HTTP 200. Its HTML referenced `assets/index-CdYS-6Qh.js` (709,248 bytes) and `assets/index-DEkxXUf6.css` (25,600 bytes); both answered HTTP 200 with those sizes. They are the same file names and sizes as the local production build that the tests in sections 3–4 ran against.
-- The live URL was **not** opened in a browser by the test scripts. The browser evidence is from the identical local build (`vite preview`).
+- Workflow `Deploy to GitHub Pages` (`.github/workflows/deploy.yml`) runs on every push to `main`. An early run failed only because `src/player/` and `src/physics/` were pushed after the files that import them. After those files were pushed, runs 24–26 all finished with conclusion `success`.
+- `https://samisam8.github.io/AFTERMATH/` answered HTTP 200. Its HTML loads `assets/index-CdYS-6Qh.js` (709,248 bytes) and `assets/index-DEkxXUf6.css` (25,600 bytes), the same file names and sizes as the local production build that the tests in sections 3–4 ran against.
+- The live URL was opened in a Chromium browser tab. The page loaded with no console errors (only WebGL performance warnings from software rendering), the main menu was active, the canvas was drawn (5 draw calls), and a click on PLAY started stage 01 in state `playing` with the HUD visible and the player at x = 2.2, y = 0.42. A screenshot of that state was reviewed. The full five-stage run and the 50 flow checks were run against the identical local build, not against the live URL.
 
 ## 9. How to repeat the tests
 
