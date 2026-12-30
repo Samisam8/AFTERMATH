@@ -39,6 +39,7 @@ export class Player {
     this.trailTimer = 0;
     this.scaleX = 1;
     this.scaleY = 1;
+    this.recording = false; // true while the echo recorder is capturing this orb
     this._buildVisuals(parent);
   }
 
@@ -84,8 +85,33 @@ export class Player {
     this.marker.position.set(0.17, 0, 0.01);
     this.group.add(this.marker);
 
+    // Recording marker: two bright arcs that orbit the orb while the recorder is
+    // capturing. It is the in-world "you are being recorded" sign, matching the
+    // pulsing REC dot on the HUD.
+    this.recMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    this.recGroup = new THREE.Group();
+    const arc1 = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.67, 28, 1, 0.25, 1.15), this.recMat);
+    const arc2 = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.67, 28, 1, Math.PI + 0.25, 1.15), this.recMat);
+    const recDot = new THREE.Mesh(new THREE.CircleGeometry(0.075, 12), this.recMat);
+    recDot.position.set(0.86, 0, 0);
+    this.recGroup.add(arc1, arc2, recDot);
+    this.recGroup.visible = false;
+    this.group.add(this.recGroup);
+
     this.group.visible = false;
     parent.add(this.group);
+  }
+
+  /** Shown by Game every frame: true while the recorder is capturing this orb. */
+  setRecording(flag) {
+    this.recording = !!flag;
   }
 
   /**
@@ -250,6 +276,13 @@ export class Player {
     this.marker.scale.x = this.facing;
     this.ring.scale.setScalar(1 + 0.04 * Math.sin(time * 5.5));
     this.glow.material.opacity = 0.48 + 0.08 * Math.sin(time * 5);
+    this.recGroup.visible = this.recording;
+    if (this.recording) {
+      const blink = 0.5 + 0.5 * Math.sin(time * 9);
+      this.recMat.opacity = 0.45 + 0.5 * blink;
+      this.recGroup.rotation.z = time * 2.2;
+      this.recGroup.scale.setScalar(1 + 0.04 * blink);
+    }
   }
 
   hide() {

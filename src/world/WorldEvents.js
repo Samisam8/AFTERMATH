@@ -102,11 +102,27 @@ export class WorldEvents {
     const ctx = this.ctx;
 
     // --- Switches -------------------------------------------------------
+    // Echo interactions are queued and emitted after the switch-group pass, so
+    // the "ECHO n HOLDS THE PLATE" message always wins over the generic
+    // "LINKED SWITCHES" toast when both happen in the same step.
+    const echoInteractions = this._echoInteractions || (this._echoInteractions = []);
+    echoInteractions.length = 0;
     for (let i = 0; i < this.switches.length; i++) {
       const sw = this.switches[i];
       const playerOn = this._anyIn(playerBodies, sw.zone);
-      const echoOn = this._anyIn(echoBodies, sw.zone);
-      sw.engage(playerOn || echoOn, echoOn, dt);
+      let echoIndex = -1;
+      for (let e = 0; e < echoBodies.length; e++) {
+        const b = echoBodies[e];
+        if (aabbOverlap(b.x, b.y, b.hw, b.hh, sw.zone.x, sw.zone.y, sw.zone.hw, sw.zone.hh)) {
+          echoIndex = b.echoIndex ?? e;
+          break;
+        }
+      }
+      const wasActive = sw.active;
+      sw.engage(playerOn || echoIndex >= 0, echoIndex >= 0, dt, echoIndex);
+      if (!wasActive && sw.active && sw.byEcho) {
+        echoInteractions.push({ kind: 'switch', id: sw.id, echoIndex: sw.echoIndex, x: sw.cx, y: sw.top + 0.5 });
+      }
     }
 
     // --- Linked switch groups -> gates + linked-switch resonance ---------
@@ -123,6 +139,7 @@ export class WorldEvents {
       }
       group.wasPressed = allPressed;
     }
+    for (let i = 0; i < echoInteractions.length; i++) ctx.bus.emit('echo:interact', echoInteractions[i]);
 
     // --- Signal gates count active resonance nodes ------------------------
     for (let i = 0; i < this.gates.length; i++) {
