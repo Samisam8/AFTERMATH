@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ECHO_COLORS, clamp, lerp, hexColor, makeGlowSprite } from '../core/Visuals.js';
+import { ECHO_COLORS, ECHO_CSS, clamp, lerp, hexColor, makeGlowSprite, makeLabelSprite } from '../core/Visuals.js';
 
 export const ECHO_HOLD_TIME = 4.0; // seconds an echo lingers at the end of its path
 export const ECHO_HW = 0.4;
@@ -107,6 +107,12 @@ export class EchoPlayback {
     this.timer.position.set(-0.5, -0.8, 0.02);
     this.group.add(this.timer);
 
+    // Numbered tag above the echo ("1", "2", "3") in the echo colour, so the
+    // toast "ECHO 1 HOLDS THE PLATE" has a clear owner on screen (v0.3).
+    this.tag = makeLabelSprite('1', { color: '#06111f', bg: ECHO_CSS[0], border: '#ffffff', fontSize: 38, h: 56, scale: 0.42, weight: 900, letter: 0 });
+    this.tag.position.set(0, 1.05, 0.05);
+    this.group.add(this.tag);
+
     parent.add(this.group);
   }
 
@@ -119,6 +125,13 @@ export class EchoPlayback {
     this.glow.material.color.copy(hexColor(this.color));
     this.timerMat.color.copy(hexColor(this.color));
     this.body.echoIndex = index;
+    const n = (index % 3) + 1;
+    const tag = makeLabelSprite(String(n), { color: '#06111f', bg: ECHO_CSS[index % 3], border: '#ffffff', fontSize: 38, h: 56, scale: 0.42, weight: 900, letter: 0 });
+    // Textures are cached per (number, colour); only the temporary material goes.
+    this.tag.material.map = tag.material.map;
+    this.tag.material.needsUpdate = true;
+    this.tag.scale.copy(tag.scale);
+    tag.material.dispose();
   }
 
   /** The echo just pressed a plate or charged a pillar: pop its ring. */
@@ -223,6 +236,8 @@ export class EchoPlayback {
     this.glow.material.opacity = (0.26 + 0.1 * pulse + 0.3 * f) * a;
     this.tickMat.opacity = (0.72 + 0.2 * pulse + 0.1 * f) * a;
     this.timerMat.opacity = (0.6 + 0.3 * pulse) * a;
+    this.tag.material.opacity = (0.82 + 0.18 * pulse) * a;
+    this.tag.position.y = 1.05 + 0.05 * pulse;
     this.ring.scale.setScalar(1 + 0.05 * pulse + 0.35 * f);
     this.ring.rotation.z = time * 1.1;
     // Time bar: full while replaying, then drains during the 4 s hold.
@@ -243,6 +258,7 @@ export class EchoPlayback {
     this.tickMat.dispose();
     this.timer.geometry.dispose();
     this.timerMat.dispose();
+    if (this.tag) this.tag.material.dispose(); // the label texture is shared/cached
     this.glow.material.dispose();
   }
 }

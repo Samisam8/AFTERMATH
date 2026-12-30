@@ -72,6 +72,9 @@ export class EchoManager {
       echo.update(dt, this.bus);
       if (echo.done) {
         this.echoes.splice(i, 1);
+        // Fade-out poof in the echo colour so its disappearance is visible.
+        if (this.particles) this.particles.burst(echo.x, echo.y, 10, echo.color, 3.0, 0.4);
+        if (this.effects) this.effects.ring(echo.x, echo.y, echo.color, { r0: 0.3, r1: 1.25, dur: 0.36, width: 0.1, opacity: 0.5 });
         this._dispose(echo, false);
         this._recolor();
       }

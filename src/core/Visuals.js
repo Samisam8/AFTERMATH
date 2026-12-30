@@ -152,6 +152,90 @@ export function makeGlowSprite(color, scale = 1, opacity = 0.6) {
   return sprite;
 }
 
+/** Echo colours as CSS hex strings (canvas labels, photo-like tags). */
+export const ECHO_CSS = Object.freeze(['#27E5FF', '#A855F7', '#FF9F43']);
+
+const _labelCache = new Map();
+/**
+ * Cached pill-shaped text label drawn on a 2D canvas (no image assets).
+ * Returns { texture, aspect }. Used for the in-world REC sign, the echo number
+ * tags and any small world label.
+ */
+export function getLabelTexture(text, opts = {}) {
+  const color = opts.color ?? '#eaf6ff';
+  const bg = opts.bg ?? 'rgba(8,12,26,0.86)';
+  const border = opts.border ?? '#27e5ff';
+  const fontSize = opts.fontSize ?? 34;
+  const weight = opts.weight ?? 800;
+  const letter = opts.letter ?? 2;
+  const h = opts.h ?? 56;
+  const key = [text, color, bg, border, fontSize, weight, letter, h].join('|');
+  let entry = _labelCache.get(key);
+  if (entry) return entry;
+  const font = `${weight} ${fontSize}px "Segoe UI", Arial, sans-serif`;
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = font;
+  const padX = Math.round(h * 0.34);
+  const tw = Math.ceil(measure.measureText(text).width + letter * Math.max(0, text.length - 1));
+  const w = Math.min(512, Math.max(h + 8, tw + padX * 2));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(r, 2);
+  ctx.lineTo(w - r, 2);
+  ctx.arc(w - r, r, r - 2, -Math.PI / 2, Math.PI / 2);
+  ctx.lineTo(r, h - 2);
+  ctx.arc(r, r, r - 2, Math.PI / 2, Math.PI * 1.5);
+  ctx.closePath();
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = border;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  if (letter > 0 && text.length > 1) {
+    // Manual letter spacing so the canvas and the rest of the neon UI match.
+    let total = 0;
+    for (const ch of text) total += ctx.measureText(ch).width + letter;
+    let x = (w - total + letter) / 2;
+    ctx.textAlign = 'left';
+    for (const ch of text) {
+      ctx.fillText(ch, x, r + 2);
+      x += ctx.measureText(ch).width + letter;
+    }
+  } else {
+    ctx.fillText(text, w / 2, r + 2);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  entry = { texture, aspect: w / h };
+  _labelCache.set(key, entry);
+  return entry;
+}
+
+/** World-space sprite built from getLabelTexture (one material per sprite). */
+export function makeLabelSprite(text, opts = {}) {
+  const { texture, aspect } = getLabelTexture(text, opts);
+  const material = new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+  });
+  const sprite = new THREE.Sprite(material);
+  const scale = opts.scale ?? 0.42;
+  sprite.scale.set(scale * aspect, scale, 1);
+  sprite.userData.aspect = aspect;
+  sprite.userData.scale = scale;
+  return sprite;
+}
+
 /** Format seconds as M:SS.d for HUD and results. */
 export function formatTime(seconds) {
   const s = Math.max(0, seconds);
