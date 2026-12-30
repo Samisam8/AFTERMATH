@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roundedRectGeometry, roundedRectLineGeometry, hexColor, clamp, COLORS } from '../core/Visuals.js';
+import { roundedRectGeometry, roundedRectLineGeometry, hexColor, clamp, COLORS, ECHO_COLORS } from '../core/Visuals.js';
 
 /**
  * EnergyDevice — a chargeable resonator pillar.
@@ -29,6 +29,8 @@ export class EnergyDevice {
     this.cooldown = 0;
     this.charging = false;
     this.flash = 0;
+    this.byEcho = false; // an echo is charging the pillar right now
+    this.echoIndex = -1;
 
     this._buildVisuals(ctx);
   }
@@ -87,13 +89,19 @@ export class EnergyDevice {
 
     const z = this.zone;
     let touched = false;
+    let echoIndex = -1;
     for (let i = 0; i < bodies.length; i++) {
       const b = bodies[i];
       if (Math.abs(b.x - z.x) < b.hw + z.hw && Math.abs(b.y - z.y) < b.hh + z.hh) {
         touched = true;
-        break;
+        // Echo bodies are flagged so the pillar can show who is charging it.
+        if (b.echo) echoIndex = b.echoIndex ?? 0;
+        else if (echoIndex < 0) echoIndex = -1;
+        if (b.echo) break;
       }
     }
+    this.byEcho = echoIndex >= 0;
+    this.echoIndex = echoIndex;
 
     if (this.cooldown <= 0) {
       if (touched) {
@@ -104,11 +112,15 @@ export class EnergyDevice {
           this.charging = false;
           this.cooldown = this.cooldownTime;
           this.flash = 1;
-          ctx.bus.emit('device:charged', { id: this.id, x: this.cx, y: this.top + this.h * 0.6, energy: this.energyValue });
+          const tone = this.byEcho ? ECHO_COLORS[this.echoIndex % ECHO_COLORS.length] : COLORS.gold;
+          ctx.bus.emit('device:charged', { id: this.id, x: this.cx, y: this.top + this.h * 0.6, energy: this.energyValue, byEcho: this.byEcho, echoIndex: this.echoIndex });
           ctx.resonance.onDeviceCharged(this);
           if (ctx.score) ctx.score.add(25, 'device', this.cx, this.top + this.h * 0.6);
-          ctx.effects.ring(this.cx, this.top + this.h * 0.6, COLORS.gold, { r0: 0.3, r1: 2.2, dur: 0.5, width: 0.18 });
-          ctx.particles.burst(this.cx, this.top + this.h * 0.6, 14, COLORS.gold, 3.6, 0.5);
+          ctx.effects.ring(this.cx, this.top + this.h * 0.6, tone, { r0: 0.3, r1: 2.2, dur: 0.5, width: 0.18 });
+          ctx.particles.burst(this.cx, this.top + this.h * 0.6, 14, tone, 3.6, 0.5);
+          if (this.byEcho) {
+            ctx.bus.emit('echo:interact', { kind: 'device', id: this.id, echoIndex: this.echoIndex, x: this.cx, y: this.top + this.h * 0.6 });
+          }
         }
       } else {
         this.charging = false;
@@ -123,9 +135,9 @@ export class EnergyDevice {
   updateVisual(dt, time) {
     const c = this.coreMat.color;
     const idle = hexColor(COLORS.purple);
-    const gold = hexColor(COLORS.gold);
+    const target = hexColor(this.byEcho && this.echoIndex >= 0 ? ECHO_COLORS[this.echoIndex % ECHO_COLORS.length] : COLORS.gold);
     const k = clamp(this.charge + this.flash * 0.8 + (this.cooldown > 0 ? 0.35 : 0), 0, 1);
-    c.copy(idle).lerp(gold, k);
+    c.copy(idle).lerp(target, k);
     this.lineMat.color.copy(c);
     const pulse = 0.5 + 0.5 * Math.sin(time * (this.charging ? 14 : 4) + this.cx);
     const s = 0.55 + 0.35 * k + 0.12 * pulse + (this.charging ? 0.12 : 0);

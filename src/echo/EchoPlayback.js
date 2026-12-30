@@ -43,7 +43,10 @@ export class EchoPlayback {
     this.vy = 0;
     this.rotation = this.samples[0].rot;
     this.grounded = this.samples[0].grounded;
-    this.body = { x: this.x, y: this.y, hw: ECHO_HW, hh: ECHO_HH };
+    // Sensor body for switches / energy pillars. `echo: true` and `echoIndex` let
+    // those actors know an echo (not the player) is doing the interaction.
+    this.body = { x: this.x, y: this.y, hw: ECHO_HW, hh: ECHO_HH, echo: true, echoIndex: 0 };
+    this.flash = 0; // set to 1 when the echo activates a world object
     this.effects = effects;
     this.particles = particles;
     this._buildVisuals(parent);
@@ -71,16 +74,38 @@ export class EchoPlayback {
     this.bodyMesh = new THREE.Mesh(new THREE.CircleGeometry(0.33, 28), this.bodyMat);
     this.group.add(this.bodyMesh);
 
-    // A thin vertical "timeline" tick inside the hole marks echoes as recordings.
+    // A play triangle in the hole: echoes are recordings that are being replayed.
+    // The real player is a solid orb with a white core; an echo is hollow,
+    // translucent and wears this "replay" mark plus a draining time bar below.
+    const tri = new THREE.Shape();
+    tri.moveTo(0.17, 0);
+    tri.lineTo(-0.11, 0.15);
+    tri.lineTo(-0.11, -0.15);
+    tri.closePath();
     this.tickMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.85,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    this.tick = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.22), this.tickMat);
+    this.tick = new THREE.Mesh(new THREE.ShapeGeometry(tri), this.tickMat);
+    this.tick.position.z = 0.02;
     this.group.add(this.tick);
+
+    // Draining time bar under the echo: shows replay progress and the 4 s hold.
+    this.timerMat = new THREE.MeshBasicMaterial({
+      color: ECHO_COLORS[0],
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const barGeo = new THREE.PlaneGeometry(1.0, 0.07);
+    barGeo.translate(0.5, 0, 0); // left edge is the pivot, so the bar drains to the left
+    this.timer = new THREE.Mesh(barGeo, this.timerMat);
+    this.timer.position.set(-0.5, -0.8, 0.02);
+    this.group.add(this.timer);
 
     parent.add(this.group);
   }
@@ -92,6 +117,13 @@ export class EchoPlayback {
     this.ringMat.color.copy(hexColor(this.color));
     this.bodyMat.color.copy(hexColor(this.color));
     this.glow.material.color.copy(hexColor(this.color));
+    this.timerMat.color.copy(hexColor(this.color));
+    this.body.echoIndex = index;
+  }
+
+  /** The echo just pressed a plate or charged a pillar: pop its ring. */
+  activateFlash() {
+    this.flash = 1;
   }
 
   /** Creation feedback: a bright ring and a particle burst at the echo's origin. */
@@ -184,11 +216,20 @@ export class EchoPlayback {
     const pulse = 0.5 + 0.5 * Math.sin(time * 6 + this.id * 1.7);
     this.group.position.set(this.x, this.y, 1.6);
     this.group.rotation.z = this.rotation * 0.5;
-    this.ringMat.opacity = (0.55 + 0.25 * pulse) * a;
-    this.bodyMat.opacity = (0.16 + 0.06 * pulse) * a;
-    this.glow.material.opacity = (0.26 + 0.1 * pulse) * a;
-    this.tickMat.opacity = 0.65 * a;
-    this.ring.scale.setScalar(1 + 0.05 * pulse);
+    this.flash = Math.max(0, this.flash - dt * 3.2);
+    const f = this.flash;
+    this.ringMat.opacity = (0.55 + 0.25 * pulse + 0.4 * f) * a;
+    this.bodyMat.opacity = (0.16 + 0.06 * pulse + 0.2 * f) * a;
+    this.glow.material.opacity = (0.26 + 0.1 * pulse + 0.3 * f) * a;
+    this.tickMat.opacity = (0.72 + 0.2 * pulse + 0.1 * f) * a;
+    this.timerMat.opacity = (0.6 + 0.3 * pulse) * a;
+    this.ring.scale.setScalar(1 + 0.05 * pulse + 0.35 * f);
+    this.ring.rotation.z = time * 1.1;
+    // Time bar: full while replaying, then drains during the 4 s hold.
+    let rem = 1;
+    if (this.holding) rem = clamp((this.holdTime - this.holdT) / this.holdTime, 0, 1);
+    else if (this.duration > 0) rem = clamp(1 - this.t / this.duration, 0, 1);
+    this.timer.scale.x = Math.max(0.02, rem);
     this.group.visible = a > 0.01;
   }
 
@@ -200,6 +241,8 @@ export class EchoPlayback {
     this.bodyMat.dispose();
     this.tick.geometry.dispose();
     this.tickMat.dispose();
+    this.timer.geometry.dispose();
+    this.timerMat.dispose();
     this.glow.material.dispose();
   }
 }

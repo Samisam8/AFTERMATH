@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roundedRectGeometry, roundedRectLineGeometry, clamp, COLORS } from '../core/Visuals.js';
+import { roundedRectGeometry, roundedRectLineGeometry, clamp, COLORS, ECHO_COLORS } from '../core/Visuals.js';
 
 const PAD_H = 0.26;
 const HOLD_AFTER_RELEASE = 0.12;
@@ -28,6 +28,8 @@ export class Switch {
     this.engaged = false; // active or within the linger window
     this.hold = 0;
     this.pressAnim = 0;
+    this.byEcho = false; // the plate is held by an echo, not the player
+    this.echoIndex = -1; // colour index of that echo
 
     this._buildVisuals(ctx);
   }
@@ -60,16 +62,23 @@ export class Switch {
     ctx.parent.add(this.group);
   }
 
-  /** Called every fixed step by WorldEvents. */
-  engage(active, byEcho, dt) {
+  /** Called every fixed step by WorldEvents. `echoIndex` >= 0 when an echo overlaps the zone. */
+  engage(active, byEcho, dt, echoIndex = -1) {
+    this.byEcho = active && byEcho;
+    this.echoIndex = this.byEcho ? echoIndex : -1;
     if (active !== this.active) {
       this.active = active;
       const c = this.ctx;
       if (active) {
         this.pressAnim = 1;
-        c.bus.emit('switch:changed', { id: this.id, group: this.groupName, active: true, byEcho, x: this.cx, y: this.top });
-        c.effects.ring(this.cx, this.top + 0.3, COLORS.gold, { r0: 0.3, r1: 1.7, dur: 0.4, width: 0.14 });
-        c.particles.burst(this.cx, this.top + 0.25, 10, COLORS.gold, 3, 0.4, { dirY: 1, spread: 1.2 });
+        const tone = this.byEcho && echoIndex >= 0 ? ECHO_COLORS[echoIndex % ECHO_COLORS.length] : COLORS.gold;
+        c.bus.emit('switch:changed', { id: this.id, group: this.groupName, active: true, byEcho, echoIndex, x: this.cx, y: this.top });
+        c.effects.ring(this.cx, this.top + 0.3, tone, { r0: 0.3, r1: 1.7, dur: 0.4, width: 0.14 });
+        c.particles.burst(this.cx, this.top + 0.25, 10, tone, 3, 0.4, { dirY: 1, spread: 1.2 });
+        if (this.byEcho) {
+          // WorldEvents emits the echo:interact event after the switch-group pass.
+          c.effects.ring(this.cx, this.top + 0.3, COLORS.white, { r0: 0.15, r1: 1.1, dur: 0.3, width: 0.08, opacity: 0.7 });
+        }
         if (c.score) c.score.add(50, 'switch', this.cx, this.top + 0.3);
       } else {
         c.bus.emit('switch:changed', { id: this.id, group: this.groupName, active: false, byEcho, x: this.cx, y: this.top });
@@ -84,7 +93,7 @@ export class Switch {
     this.pressAnim = Math.max(0, this.pressAnim - dt * 5);
     const down = clamp(1 - this.pressAnim, 0, 1);
     this.pad.position.y = -0.055 * down;
-    const c = this.active ? COLORS.gold : COLORS.cyan;
+    const c = this.active ? (this.byEcho && this.echoIndex >= 0 ? ECHO_COLORS[this.echoIndex % ECHO_COLORS.length] : COLORS.gold) : COLORS.cyan;
     this.ringMat.color.setHex(c);
     this.lightMat.color.setHex(c);
     this.lightMat.opacity = 0.55 + 0.35 * Math.sin(time * 5 + this.cx);
