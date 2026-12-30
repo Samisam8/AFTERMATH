@@ -22,17 +22,24 @@ export class SceneManager {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x070a15);
-    this.cameraCtl = new CameraController(window.innerWidth / Math.max(1, window.innerHeight));
+    this.cameraCtl = new CameraController(16 / 9);
     this.background = new Background(this.scene);
     this.width = 1;
     this.height = 1;
     this.resize();
   }
 
-  /** Match the drawing buffer to the stage container and update the camera aspect. */
+  /**
+   * Match the drawing buffer to the #app logical size and update the camera
+   * aspect. `#app` is the layout box that ViewportGate rotates in portrait, so
+   * clientWidth / clientHeight are always the LOGICAL LANDSCAPE size (for
+   * example 844 x 390 on a 390 x 844 phone held upright). The canvas is drawn
+   * at that size and the CSS transform on #app rotates it on screen.
+   */
   resize() {
-    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
-    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    const host = this.container.parentElement || this.container;
+    const w = Math.max(1, Math.round(this.container.clientWidth || host.clientWidth || 1));
+    const h = Math.max(1, Math.round(this.container.clientHeight || host.clientHeight || 1));
     this.width = w;
     this.height = h;
     this.renderer.setSize(w, h, false);

@@ -13,7 +13,10 @@
  * swallows touch gestures (touch-action: none + touchmove preventDefault while
  * playing) so the page never scrolls or zooms during play.
  *
- * Touch mode is enabled automatically for touch devices (or forced with
+ * Works in native landscape and in the rotated virtual landscape (v0.3): the
+ * browser hit-tests pointer events through the CSS rotation, so taps arrive on
+ * the right button with the right pointerId. Touch mode is enabled
+ * automatically for touch devices (or forced with
  * ?touch=1 in the URL, used for QA). Buttons are 60-96 px, sit inside the
  * safe-area insets and never overlap.
  */
