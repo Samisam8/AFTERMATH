@@ -1,6 +1,6 @@
-# AFTERMATH – THE WORLD BETRAYS YOU · Game Design Document (Prototype 0.1)
+# AFTERMATH – THE WORLD BETRAYS YOU · Game Design Document (Prototype 0.2)
 
-Studio: SAKKA LABS · Version 0.1.0
+Studio: SAKKA LABS · Version 0.2.0
 
 ## 1. Vision and pillars
 
@@ -13,6 +13,7 @@ Design rules that hold everywhere:
 - Easy to understand, hard to master, surprising but fair.
 - Fast retries: death → one key or one tap → back at the start of the stage with the same score and timer.
 - A death must always be explainable: trap warnings are visible and timed, falling into the void is the only "silent" death.
+- **Landscape only (v0.2).** The game is designed exclusively for landscape orientation. Portrait shows a rotate-device overlay, pauses play and hides the controls; landscape resumes automatically. Desktop windows that are taller than wide are treated as portrait.
 - Multipliers change score only. There is no gambling, no betting and no real-money mechanic.
 
 ## 2. Player and movement
@@ -44,6 +45,18 @@ A full running jump clears a 4-unit gap. Thin **soft** platforms in stage 01 are
 - **Limit and colours.** At most 3 live echoes. A fourth echo evicts the oldest. Colours are reassigned by order after every change: Echo 1 cyan, Echo 2 purple, Echo 3 orange.
 - **What echoes do.** Echo bodies overlap switch zones, energy pillar zones and Resonance echo–echo checks. Echoes are not physical: they do not block or push the player, and gravity traps do not change their path (an optional flag can put them to sleep).
 - **Reset.** Respawn, restart, stage change and returning to the menu remove every echo.
+
+### 3.1 Reading the echo system on screen (v0.2)
+
+- **Recording.** While the recorder runs, the player orb is wrapped in two white arcs and a dot that orbit it, and the HUD ECHO chip shows a pulsing red dot with the label REC. When the recorder is full the label turns orange and blinks FULL. Stages without echoes show LOCKED.
+- **Replay.** An echo is a hollow, translucent bubble in its echo colour (cyan, purple, orange) with a white play triangle in the centre and a small time bar underneath. The bar is full while the echo replays its timeline and drains during the 4 s hold. The player is a solid orb with a white core and an eye marker, so the two never look alike.
+- **Echo interaction.** When an echo activates the world, the world answers in the echo colour: the plate or pillar turns to the echo's colour, a white ring pops at the object, the echo flashes with a ring and particles, a two-note chime plays (pitched per echo) and the HUD toast names the echo ("ECHO 1 HOLDS THE PLATE", "ECHO 2 CHARGES THE PILLAR"). Events: `switch:changed` (`byEcho`, `echoIndex`), `device:charged` (`byEcho`, `echoIndex`), `echo:interact` (`kind`, `id`, `echoIndex`).
+- **Stage 03 tutorial.** A card on the left ("HOW TO ECHO", n / 4, progress dots) shows short steps that advance from real game state:
+  1. *Walk onto the glowing plate. The door ahead needs weight on it.* (player overlaps the plate zone)
+  2. *Press ECHO (E). An echo copies your last moves from the start of the stage.* (an echo overlaps the plate) — while waiting, the HUD ECHO chip and the touch ECHO button pulse purple.
+  3. *Your echo replays your walk to the plate and holds it. The door opens only while it stands there.* (a gate is open)
+  4. *Run through the door before the echo fades. The golden portal is the exit.* (player is near the exit portal)
+  When all steps are done the card fades out. The stage also keeps short area hints at the bottom.
 
 ## 4. Traps (exactly four types in 0.1)
 
@@ -114,10 +127,11 @@ Layout numbers live in `src/world/levels/stage0*.js` (left edge `x`, surface `to
 - **Main menu:** logo, tagline, studio line, PLAY (continues at the highest unlocked stage), LEVELS, SETTINGS, control reminder.
 - **Levels:** five cards with number, name, tagline, stars and best score/time; locked cards shake and do nothing.
 - **Settings:** SOUND, VOLUME slider, SCREEN SHAKE, PARTICLES, RESET PROGRESS (two-step confirm) and a storage note. The same panel is embedded in the pause menu.
-- **HUD:** stage chip, score chip with combo badge (for example TRIPLE x3), echo pips and recorder meter (LOCKED when the stage has no echoes), Resonance energy bar with the 50 % pulse mark, timer, pause button, context hint line and a transient toast line (ECHO 1 CREATED, LINKED SWITCHES, DOOR OPEN, GRAVITY INVERTED …).
+- **HUD:** stage chip, score chip with combo badge (for example TRIPLE x3), echo pips and recorder meter with a pulsing REC dot (LOCKED when the stage has no echoes), Resonance energy bar with the 50 % pulse mark, timer, pause button, context hint line, tutorial card on stages that define one, and a transient toast line (ECHO 1 IS REPLAYING, ECHO 1 HOLDS THE PLATE, LINKED SWITCHES, DOOR OPEN, GRAVITY INVERTED …). Below 720 px width the recorder meter and label are dropped so the bar always fits; below 1100 px the stage name and timer are hidden.
 - **Pause:** RESUME, RESTART STAGE, LEVELS, MAIN MENU, live settings, mini stats.
 - **Death screen:** BETRAYED, the death reason, death count, RETRY (`R` / `Enter`) and MAIN MENU.
 - **Results:** stars, four cells, NEXT STAGE (hidden after stage 05), REPLAY, LEVELS, MAIN MENU.
+- **Orientation gate (v0.2):** a full-screen overlay above every other layer: animated phone outline, "ROTATE YOUR DEVICE", and one line of explanation. It is shown whenever the viewport is portrait, on menu screens too.
 
 ## 10. Art direction and audio
 
@@ -129,7 +143,9 @@ Layout numbers live in `src/world/levels/stage0*.js` (left edge `x`, surface `to
 ## 11. Accessibility and mobile
 
 - Keyboard and touch share one input layer, so both paths use the same gameplay code.
-- Touch targets are 56–80 px; the page does not scroll or zoom during play (`touch-action: none`, `overscroll-behavior: none`).
-- Landscape is the primary phone layout. In portrait the HUD wraps into two rows, touch controls stay usable and a small "ROTATE YOUR PHONE" hint appears below the HUD without blocking play.
+- **Landscape-only (v0.2).** Portrait gameplay is removed. In portrait the rotate overlay covers the screen, play pauses, and the HUD and touch controls are hidden; turning back to landscape resumes play automatically. When the device is held in portrait at the moment a stage is requested, the stage waits on the pause screen behind the overlay.
+- **Orientation lock.** On touch devices the first gesture asks for fullscreen and calls `screen.orientation.lock('landscape')` when the API exists. The result is never assumed: refused or unsupported locks fall back to the overlay. Desktop keyboard play never requests fullscreen.
+- **Touch layout (landscape).** LEFT / RIGHT bottom-left (60–76 px). Right cluster: RESO (orange, 54–64 px, raised 20–30 px), ECHO (purple, play icon, 62–76 px), JUMP (gold, largest, 78–96 px, right edge). Sizes step down at ≤ 470 px height and at ≤ 600 px width. Clusters never overlap at 568 × 320 or wider; every target is at least 54 px.
+- Every touch button uses pointer events with per-pointer tracking (multi-touch safe) and `touch-action: none`; `touchmove` and `gesturestart` are prevented while playing, so the page does not scroll or zoom.
 - Screen shake and particles can be turned off; audio can be muted completely.
-- Reduced-motion preferences are respected where the CSS supports them (short transitions, no large camera moves on menu screens).
+- Reduced-motion preferences are respected where the CSS supports them (short transitions, no large camera moves on menu screens, the rotate phone icon stops spinning).
