@@ -18,6 +18,11 @@ export class HUD {
     this.tempHint = null;
     this.tempTimer = 0;
     this.toastTimer = 0;
+    // Stage echo tutorial (stage 03): an ordered checklist shown on the left.
+    this.stageDef = null;
+    this.tutorial = null;
+    this.tutStep = 0;
+    this.tutPulse = 0;
 
     this.el = document.createElement('div');
     this.el.className = 'hud';
@@ -38,7 +43,7 @@ export class HUD {
           <span class="hud-label">ECHO</span>
           <span class="echo-pips" data-bind="echo-pips"><i class="pip pip-0"></i><i class="pip pip-1"></i><i class="pip pip-2"></i></span>
           <span class="rec-meter"><span class="rec-fill" data-bind="rec-fill"></span></span>
-          <span class="rec-label" data-bind="rec-label">REC</span>
+          <span class="rec-label" data-bind="rec-label"><i class="rec-dot"></i><span data-bind="rec-text">REC</span></span>
         </div>
         <div class="hud-chip hud-energy">
           <span class="hud-label">RESONANCE <em data-bind="energy-pct">0</em></span>
@@ -47,6 +52,11 @@ export class HUD {
         <div class="hud-chip hud-time"><span class="hud-label">TIME</span><span class="hud-time-value" data-bind="time">0:00.0</span></div>
         <button class="hud-pause" type="button" data-action="pause" aria-label="Pause game"><span></span><span></span></button>
       </div>
+      <aside class="hud-tutorial" data-bind="tutorial" aria-live="polite" hidden>
+        <div class="tut-head"><span class="tut-kicker" data-bind="tut-kicker">HOW TO ECHO</span><span class="tut-count" data-bind="tut-count">1 / 4</span></div>
+        <p class="tut-text" data-bind="tut-text"></p>
+        <div class="tut-dots" data-bind="tut-dots"></div>
+      </aside>
       <div class="hud-hint" data-bind="hint" aria-live="polite"></div>
       <div class="hud-toast" data-bind="toast" aria-live="polite"></div>
     `;
@@ -88,8 +98,13 @@ export class HUD {
     b.on('resonance:echoes', () => this.toast('ECHOES INTERSECT', 'purple'));
     b.on('resonance:switches', () => this.toast('LINKED SWITCHES', 'cyan'));
     b.on('resonance:sequence', () => this.toast('DEVICE SEQUENCE', 'cyan'));
-    b.on('echo:created', (e) => this.toast(`ECHO ${e.colorIndex + 1} CREATED`, ['cyan', 'purple', 'orange'][e.colorIndex % 3]));
+    b.on('echo:created', (e) => this.toast(`ECHO ${e.colorIndex + 1} IS REPLAYING`, ['cyan', 'purple', 'orange'][e.colorIndex % 3]));
     b.on('echo:empty', () => this.toast('NOTHING TO ECHO YET', 'red'));
+    b.on('echo:interact', (e) => {
+      const n = (e.echoIndex ?? 0) + 1;
+      const what = e.kind === 'device' ? 'CHARGES THE PILLAR' : 'HOLDS THE PLATE';
+      this.toast(`ECHO ${n} ${what}`, ['cyan', 'purple', 'orange'][(e.echoIndex ?? 0) % 3]);
+    });
     b.on('gate:changed', (e) => {
       if (e.open) this.toast('DOOR OPEN', 'gold');
     });
@@ -124,8 +139,108 @@ export class HUD {
     this.refs.hint.classList.remove('show');
     this.refs.toast.className = 'hud-toast';
     this.cache = {};
+    this.stageDef = stageDef;
+    this.tutorial = stageDef.tutorial && Array.isArray(stageDef.tutorial.steps) && stageDef.tutorial.steps.length ? stageDef.tutorial : null;
+    this.tutStep = 0;
+    this.tutPulse = 0;
+    this.refs['tut-kicker'].textContent = this.tutorial ? this.tutorial.title || 'HOW TO ECHO' : 'HOW TO ECHO';
+    this.refs.tutorial.hidden = !this.tutorial;
+    this.refs.tutorial.classList.remove('is-pulse', 'is-done');
+    if (this.tutorial) this._renderTutorial(false);
+    if (this.game && this.game.touch) this.game.touch.setHint('echo', false);
+    this.el.classList.remove('tut-finished', 'tut-call-echo');
     this.el.classList.toggle('no-echo', !stageDef.echoEnabled);
     this.el.classList.add('is-active');
+  }
+
+  // ------------------------------------------------------------ echo tutorial
+
+  /** Body sensor overlap test (same box math as WorldEvents). */
+  _overlaps(body, zone) {
+    return Math.abs(body.x - zone.x) < body.hw + zone.hw && Math.abs(body.y - zone.y) < body.hh + zone.hh;
+  }
+
+  _tutorialCheck(check, game) {
+    const world = game.level && game.level.world;
+    if (!world) return false;
+    const player = game.player;
+    switch (check) {
+      case 'playerOnPlate': {
+        if (!player.alive) return false;
+        for (let i = 0; i < world.switches.length; i++) {
+          if (this._overlaps(player.body, world.switches[i].zone)) return true;
+        }
+        return false;
+      }
+      case 'echoOnPlate': {
+        const bodies = game.echoes.getBodies();
+        for (let i = 0; i < world.switches.length; i++) {
+          for (let b = 0; b < bodies.length; b++) {
+            if (this._overlaps(bodies[b], world.switches[i].zone)) return true;
+          }
+        }
+        return false;
+      }
+      case 'gateOpen':
+        for (let i = 0; i < world.gates.length; i++) if (world.gates[i].open) return true;
+        return false;
+      case 'nearExit':
+        return !!player.alive && !!this.stageDef && player.body.x >= this.stageDef.exit.x - 3;
+      default:
+        return false;
+    }
+  }
+
+  _renderTutorial(pulse) {
+    const tut = this.tutorial;
+    if (!tut) return;
+    const steps = tut.steps;
+    const i = Math.min(this.tutStep, steps.length - 1);
+    const step = steps[i];
+    this.refs['tut-count'].textContent = `${i + 1} / ${steps.length}`;
+    this.refs['tut-text'].textContent = step.text;
+    let dots = '';
+    for (let d = 0; d < steps.length; d++) {
+      dots += `<i class="tut-dot${d < this.tutStep ? ' done' : ''}${d === i && !pulse ? ' now' : ''}"></i>`;
+    }
+    this.refs['tut-dots'].innerHTML = dots;
+    if (pulse) {
+      this.refs.tutorial.classList.remove('is-pulse');
+      void this.refs.tutorial.offsetWidth;
+      this.refs.tutorial.classList.add('is-pulse');
+    }
+  }
+
+  _updateTutorial(dt, game) {
+    const tut = this.tutorial;
+    if (!tut) return;
+    if (this.tutStep >= tut.steps.length) {
+      // All steps done: fade the card out and drop the button highlight.
+      this.el.classList.add('tut-finished');
+      if (game.touch) game.touch.setHint('echo', false);
+      this.refs.tutorial.classList.add('is-done');
+      return;
+    }
+    let advanced = false;
+    // Advance through every step whose condition is already true (one card per frame is fine).
+    while (this.tutStep < tut.steps.length && this._tutorialCheck(tut.steps[this.tutStep].check, game)) {
+      this.tutStep++;
+      advanced = true;
+    }
+    if (advanced) this._renderTutorial(true);
+    if (this.tutStep >= tut.steps.length) {
+      this.refs['tut-count'].textContent = `${tut.steps.length} / ${tut.steps.length}`;
+      this.refs['tut-text'].textContent = tut.done || 'Done. The echo held the plate for you.';
+      this.el.classList.add('tut-finished');
+      this.refs.tutorial.classList.add('is-done');
+      if (game.touch) game.touch.setHint('echo', false);
+      return;
+    }
+    // Highlight the ECHO control while the player is waiting to press it.
+    const cur = tut.steps[this.tutStep];
+    const wantEcho = cur.check === 'echoOnPlate' && game.echoes.count === 0;
+    if (game.touch) game.touch.setHint('echo', wantEcho);
+    this.el.classList.toggle('tut-call-echo', wantEcho);
   }
 
   hide() {
@@ -165,14 +280,19 @@ export class HUD {
     const recEnabled = !!(game.stageDef && game.stageDef.echoEnabled);
     const rec = game.recorder;
     const recK = recEnabled ? clamp(rec.duration / rec.maxDuration, 0, 1) : 0;
-    this._set('echo', `${echoCount}:${Math.round(recK * 60)}:${rec.full}:${recEnabled}`, () => {
+    const recording = !!(recEnabled && rec.active);
+    this._set('echo', `${echoCount}:${Math.round(recK * 60)}:${rec.full}:${recEnabled}:${recording}`, () => {
       for (let i = 0; i < this.pips.length; i++) {
         this.pips[i].className = `pip pip-${i}${i < echoCount ? ' on' : ''}`;
       }
       refs['rec-fill'].style.width = `${(recK * 100).toFixed(1)}%`;
-      refs['rec-label'].textContent = !recEnabled ? 'LOCKED' : rec.full ? 'FULL' : 'REC';
+      refs['rec-text'].textContent = !recEnabled ? 'LOCKED' : rec.full ? 'FULL' : 'REC';
       this.el.classList.toggle('rec-full', recEnabled && rec.full);
+      this.el.classList.toggle('recording', recording);
     });
+
+    // Stage echo tutorial checklist (stage 03).
+    this._updateTutorial(dt, game);
 
     // Resonance energy
     const energy = game.resonance.energy;
