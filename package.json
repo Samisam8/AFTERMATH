@@ -1,8 +1,8 @@
 {
   "name": "aftermath-the-world-betrays-you",
   "private": true,
-  "version": "0.1.0",
-  "description": "AFTERMATH – THE WORLD BETRAYS YOU. Prototype 0.1 by SAKKA LABS. A 2D side-view browser platformer built with Three.js (orthographic camera), custom 2D physics and a time-echo mechanic.",
+  "version": "0.2.0",
+  "description": "AFTERMATH – THE WORLD BETRAYS YOU. Prototype 0.2 by SAKKA LABS. A landscape-only 2D side-view browser platformer built with Three.js (orthographic camera), custom 2D physics and a time-echo mechanic.",
   "author": "SAKKA LABS",
   "license": "MIT",
   "type": "module",
