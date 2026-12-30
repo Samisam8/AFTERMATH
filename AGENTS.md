@@ -10,8 +10,8 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
 
 - **Game:** AFTERMATH – THE WORLD BETRAYS YOU
 - **Studio:** SAKKA LABS
-- **Milestone:** Prototype 0.1 (single-player, no monetization, no multiplayer)
-- **Genre:** 2D side-view hybrid platformer in the browser, visually 2D, rendered with Three.js and an orthographic camera.
+- **Milestone:** Prototype 0.2 (single-player, no monetization, no multiplayer)
+- **Genre:** 2D side-view hybrid platformer in the browser, visually 2D, rendered with Three.js and an orthographic camera. **Landscape only** since 0.2.
 - **Core mechanic:** the player creates **echoes** of their own past movements. Echoes replay those recorded paths and interact with the world (platforms, switches, triggers, energy devices, resonance chains).
 - **Pillars:**
   1. **ECHO** — your past becomes part of the level.
@@ -42,7 +42,7 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
   - 05 RESONANCE — multiple echoes, switches, energy devices, basic resonance chain reactions, exit challenge.
   - Target stage length 30–90 seconds. Every stage must be completable to a real exit.
 - **UI:** main menu (AFTERMATH logo, "THE WORLD BETRAYS YOU", PLAY, LEVELS, SETTINGS), HUD (score, stage number, echo count, resonance energy, pause), pause menu, death screen (short animation, death reason when available, RETRY, MENU), completion screen (score, time, death count, resonance combo, star rating, NEXT STAGE). Premium modern look, consistent typography, spacing and colors. Every button must work.
-- **Input:** Desktop A/Left, D/Right, Space/W/Up jump, Shift Resonance, Escape pause. Mobile: left, right, jump, resonance, pause buttons with large targets, no page scroll, no zoom during play, landscape-first, responsive to aspect ratios, rotation hint without blocking portrait play.
+- **Input:** Desktop A/Left, D/Right, Space/W/Up jump, Shift Resonance, Escape pause. Mobile: left, right, jump, resonance, pause buttons with large targets, no page scroll, no zoom during play, landscape-first. Since 0.2 the game is landscape only: portrait shows a rotate overlay, pauses play and hides the controls (see section 10).
 - **Visual/audio effects:** particle bursts, screen shake, glow pulses, trails, sound and effects settings.
 
 ## 3. Repository structure and code organization
@@ -60,7 +60,7 @@ src/traps/{TrapManager,FakeFloor,MovingWall,PhantomPlatform,GravityTrap}.js
 src/resonance/{ResonanceManager,ChainReaction}.js
 src/director/TrollDirector.js
 src/progression/{SaveManager,ScoreManager}.js
-src/ui/{MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls}.js
+src/ui/{MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls,OrientationGate}.js
 src/audio/AudioManager.js
 styles/{main,menu,game}.css
 docs/{GDD,TECHNICAL_SPEC,ROADMAP,TESTING,BRIEF}.md
@@ -80,7 +80,7 @@ Rules:
 - Target 60 FPS on capable devices, stable 30 FPS on weaker phones.
 - Low memory, small initial download, fast load, minimal dependencies.
 - Handle many aspect ratios; never crop gameplay-critical elements.
-- Landscape-first on phones, playable in portrait with a rotation hint.
+- Landscape-only on phones since 0.2: portrait shows a rotate overlay instead of gameplay.
 - No external CDN assets, no paid assets, no external services.
 
 ## 5. Testing and quality assurance
@@ -94,7 +94,7 @@ Before calling a milestone complete:
 6. Test resonance chains and score multipliers.
 7. Test pause, death, instant retry, results, level select.
 8. Test LocalStorage persistence and the no-storage fallback.
-9. Test several viewport sizes including a phone in landscape.
+9. Test several viewport sizes: desktop landscape, phone landscape and the portrait rotate overlay.
 10. Check the browser console is clean.
 11. Record every test actually performed, and every known issue, in `docs/TESTING.md`.
 
@@ -125,9 +125,9 @@ Whenever a technical or design decision changes, update in the same change:
 
 If a feature is too complex for the current milestone, ship a working minimal version and document the limitation honestly in `docs/ROADMAP.md` and `README.md`.
 
-## 8. Current milestone definition of done (Prototype 0.1)
+## 8. Current milestone definition of done (Prototype 0.2)
 
-Repository organized; project starts; production build succeeds; player moves and jumps; five stages completable; echoes record, replay and activate switches; four trap types function; resonance creates real gameplay interactions; Troll Director triggers configured events; UI works; desktop and mobile input work; progress saves locally; no known critical runtime errors; documentation updated; final report delivered.
+Landscape-only layout with portrait overlay, automatic pause and auto-resume; orientation lock requested best-effort on touch devices; touch controls reworked for landscape with comfortable, non-overlapping targets; the Echo mechanic readable in play (recording mark, distinct echo look, echo interaction feedback, short sequential tutorial in stage 03); light gameplay polish; production build succeeds; all tests in `docs/TESTING.md` recorded honestly; documentation updated; final report delivered. All 0.1 criteria (five stages, echoes, traps, Resonance, Director, UI, saves) still hold.
 
 ---
 
@@ -143,5 +143,20 @@ Sections 1–8 above are unchanged. This appendix records the decisions that wer
 - **Troll Director:** deaths and trap failures carry over between attempts of one stage run (cleared by `load()`); idle jumps, pacing, area timers, used tricks and the fired list reset on every respawn, with a 1.2 s respawn cooldown. `armTrap` refuses when the player is airborne or within 1.4 units of the trap's body.
 - **Physics fix:** `Physics2D` uses a 0.002 skin width in the wall and ceiling overlap tests so a body resting exactly on a platform is never treated as overlapping it.
 - **Stage data (final):** stage 01 route uses G1 15–26 and one-way P1 23–33 (top 2), P2 31.5–36 (top 5), P3 37–41.5 (top 5), P4 42.8–47.4 (top 4); stage 03 door d1 at x 24.6, exit 29.6; stage 04 mw1 (period 3.8, pause 0.9), pp1 20–25.4 (stand, delay 0.5), pp2 26.6–30.6 (periodic 2.4 / 1.1), f1 37–40.6 (delay 0.7, dormant), mw2 at 45.5 (period 3.2, pause 0.65), G2 31–37, G3 40.6–56; stage 05 ceiling 50.5–62.5 so the inverted player stops at gate d2 (top 6.2) and falls onto G3.
-- **HUD breakpoints:** below 1100 px the stage name and timer chip are hidden; at ≤ 640 px the HUD wraps into two rows; the portrait rotate hint sits below the HUD rows.
+- **HUD breakpoints (0.1, superseded by section 10):** below 1100 px the stage name and timer chip are hidden; at ≤ 640 px the HUD wrapped into two rows; a portrait rotate hint sat below the HUD rows.
 - **QA hook:** `window.aftermath` exposes the game instance; URL parameters `?stage=`, `?menu=`, `?touch=` exist for testing.
+
+---
+
+## 10. Recorded implementation decisions (Prototype 0.2, first piece)
+
+Sections 1–9 stay as they are. This appendix records the v0.2 decisions (landscape-only layout, echo clarity, touch controls, polish). The five stages, movement numbers, physics, traps, Resonance rules, Troll Director, save format (`aftermath.save.v1`) and palette are unchanged.
+
+- **Landscape only.** Portrait gameplay is removed. `src/ui/OrientationGate.js` checks `innerHeight > innerWidth`, toggles `body.orientation-locked` and a full-screen `.orientation-gate` overlay, and calls `Game.handleOrientation(portrait)`. In portrait the Game pauses a running stage (`_orientationPaused`), freezes the whole simulation in `loop()` (`render(0, …)` only), and hides HUD + touch controls through CSS; landscape resumes automatically. A manual pause in landscape clears `_orientationPaused`, so auto-resume never overrides a player pause.
+- **Orientation lock is best-effort.** On the first pointer/key gesture (capture phase) the gate tries `requestFullscreen()` then `screen.orientation.lock('landscape')` only for touch play or a coarse pointer. `lockState` is `idle | pending | locked | denied | unsupported`; the overlay never depends on it. Desktop keyboard play never requests fullscreen.
+- **Echo reading aids.** Recording: two white arcs + a dot orbit the player (`Player.setRecording`), HUD shows a pulsing red REC dot. Replay: echo is hollow with a play triangle and a draining time bar. Echo interaction: plate/pillar takes the echo colour, echo flashes (`flashByIndex`), `echo:interact { kind, id, echoIndex }` is emitted after the switch-group pass (so its toast wins over LINKED SWITCHES), and a chime plays. Sensor echo bodies carry `echo: true, echoIndex`.
+- **Tutorial data.** A stage may set `tutorial: { title, done, steps: [{ check, text }] }`. HUD renders the card and advances on `playerOnPlate`, `echoOnPlate`, `gateOpen`, `nearExit`. Only stage 03 uses it. While step `echoOnPlate` waits for the first echo, the HUD ECHO chip and the touch ECHO button pulse. Stage 03 hint texts were shortened; no layout changed.
+- **Touch layout.** LEFT / RIGHT bottom-left; RESO (orange, raised), ECHO (purple), JUMP (gold, largest) bottom-right. Sizes 54–96 px with steps at `max-height: 470px` and `max-width: 600px`. `TouchControls` tracks pointers by `pointerId` and releases an action only when no pointer/key holds it; `touchmove` and `gesturestart` are prevented while touch mode is on and the state is `playing` or `dying`.
+- **HUD breakpoints (updated).** ≤ 1100 px hides stage name and timer; ≤ 720 px (was 640 px) also hides the recorder meter/label and narrows the energy bar (fixes the pause button being pushed off screen at 641–720 px). Portrait HUD wrap and rotate hint are deleted.
+- **Polish.** Small landing/jump rings from the pooled `Effects`; `echoInteract` chime in `AudioManager`. No new dependencies, no new draw-call-heavy systems.
+- **QA hooks (new).** `aftermath.orientation` (`portrait`, `lockState`), `aftermath.hud.tutStep`, `aftermath.player.recording` / `recGroup.visible`.
