@@ -189,6 +189,9 @@
 }
 
 .rec-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-width: 42px;
   font-size: 10px;
   font-weight: 800;
@@ -196,9 +199,152 @@
   color: var(--cyan);
 }
 
+.rec-dot {
+  display: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 8px var(--red);
+}
+
+/* Recording: the REC dot breathes red and the ECHO chip lights up. */
+.hud.recording .rec-dot {
+  display: inline-block;
+  animation: recPulse 0.9s ease-in-out infinite;
+}
+
+.hud.recording .rec-label {
+  color: #ffd7dd;
+}
+
+.hud.recording .rec-fill {
+  background: linear-gradient(90deg, var(--red), var(--purple));
+}
+
 .hud.rec-full .rec-label {
   color: var(--orange);
   animation: blink 0.8s steps(2) infinite;
+}
+
+.hud.rec-full .rec-dot {
+  display: inline-block;
+  background: var(--orange);
+  box-shadow: 0 0 8px var(--orange);
+}
+
+/* Echo tutorial (stage 03) asks for an echo: the ECHO chip pulses purple. */
+.hud.tut-call-echo .hud-echoes {
+  border-color: rgba(168, 85, 247, 0.85);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.4);
+}
+
+.hud.tut-call-echo .rec-dot {
+  display: inline-block;
+  background: var(--purple);
+  box-shadow: 0 0 8px var(--purple);
+}
+
+@keyframes recPulse {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+}
+
+/* ------------------------------------------------------------- echo tutorial card */
+
+.hud-tutorial {
+  position: absolute;
+  left: calc(14px + var(--safe-left));
+  top: calc(64px + var(--safe-top));
+  width: min(300px, 34vw);
+  padding: 12px 14px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  background: rgba(8, 12, 26, 0.88);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 22px rgba(168, 85, 247, 0.15);
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.hud-tutorial[hidden] {
+  display: none;
+}
+
+.tut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.tut-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: #d4a8ff;
+}
+
+.tut-count {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.tut-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.42;
+  color: #e6efff;
+}
+
+.tut-dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.tut-dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(140, 160, 210, 0.3);
+}
+
+.tut-dot.done {
+  background: var(--cyan);
+}
+
+.tut-dot.now {
+  background: var(--purple);
+  box-shadow: 0 0 8px var(--purple);
+}
+
+.hud-tutorial.is-pulse {
+  animation: tutPulse 0.5s ease-out;
+}
+
+@keyframes tutPulse {
+  0% {
+    transform: translateY(6px) scale(0.97);
+  }
+  45% {
+    box-shadow: 0 0 30px rgba(168, 85, 247, 0.6);
+    transform: scale(1.02);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.hud-tutorial.is-done {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 
 .hud.no-echo .hud-echoes {
@@ -394,7 +540,8 @@
   white-space: normal;
 }
 
-/* Below ~1100 px the full HUD bar (stage name + timer included) no longer fits,
+/* ------------------------------------------------------------- landscape HUD breakpoints
+   Below ~1100 px the full HUD bar (stage name + timer included) no longer fits,
    so the stage name and the timer chip are dropped first. */
 @media (max-width: 1100px) {
   .hud-stage-name,
@@ -417,10 +564,21 @@
   }
 }
 
-@media (max-width: 640px) {
+/* Below 720 px width (landscape phones) the echo recorder meter and label are
+   dropped so the HUD bar always fits without pushing the pause button off screen. */
+@media (max-width: 720px) {
   .hud-chip.hud-echoes .rec-meter,
   .hud-chip.hud-echoes .rec-label {
     display: none;
+  }
+
+  .hud-chip {
+    padding: 0 9px;
+    gap: 5px;
+  }
+
+  .energy-bar {
+    width: 72px;
   }
 
   .hud-score-value {
@@ -678,7 +836,10 @@
   color: var(--gold);
 }
 
-/* ------------------------------------------------------------- touch controls */
+/* ------------------------------------------------------------- touch controls
+   Landscape-only layout (v0.2). LEFT / RIGHT sit bottom-left. On the right,
+   RESO (small, orange, raised) / ECHO (purple) / JUMP (large, gold, right edge)
+   form a thumb arc with clear gaps, distinct colours, icons and labels. */
 
 .touch-controls {
   position: absolute;
@@ -686,6 +847,7 @@
   z-index: 16;
   display: none;
   pointer-events: none;
+  touch-action: none;
 }
 
 body.touch-mode[data-state='playing'] .touch-controls,
@@ -695,7 +857,7 @@ body.touch-mode[data-state='dying'] .touch-controls {
 
 .touch-cluster {
   position: absolute;
-  bottom: calc(14px + var(--safe-bottom));
+  bottom: calc(16px + var(--safe-bottom));
   display: flex;
   align-items: flex-end;
   gap: 14px;
@@ -703,75 +865,46 @@ body.touch-mode[data-state='dying'] .touch-controls {
 }
 
 .touch-move {
-  left: calc(14px + var(--safe-left));
+  left: calc(16px + var(--safe-left));
+  gap: 12px;
 }
 
 .touch-actions {
-  right: calc(14px + var(--safe-right));
+  right: calc(16px + var(--safe-right));
+  gap: 12px;
 }
 
 .touch-btn {
   pointer-events: auto;
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   width: 72px;
   height: 72px;
   padding: 0;
-  border: 2px solid rgba(39, 229, 255, 0.45);
+  border: 2px solid rgba(39, 229, 255, 0.55);
   border-radius: 50%;
-  background: rgba(10, 17, 36, 0.55);
+  background: radial-gradient(circle at 50% 32%, rgba(26, 42, 84, 0.86), rgba(8, 13, 28, 0.78));
   color: var(--cyan);
   font-family: var(--font);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease;
+  transition: transform 0.06s ease, background 0.08s ease, border-color 0.08s ease, box-shadow 0.08s ease;
 }
 
 .touch-btn.is-down {
-  background: rgba(39, 229, 255, 0.28);
+  background: radial-gradient(circle at 50% 40%, rgba(39, 229, 255, 0.5), rgba(12, 34, 58, 0.85));
   border-color: var(--cyan);
-  transform: scale(0.94);
-}
-
-.touch-jump {
-  width: 92px;
-  height: 92px;
-  border-color: rgba(255, 209, 102, 0.65);
-  color: var(--gold);
-}
-
-.touch-jump.is-down {
-  background: rgba(255, 209, 102, 0.3);
-  border-color: var(--gold);
-}
-
-.touch-echo {
-  border-color: rgba(168, 85, 247, 0.65);
-  color: #d4a8ff;
-}
-
-.touch-echo.is-down {
-  background: rgba(168, 85, 247, 0.32);
-  border-color: var(--purple);
-}
-
-.touch-reso {
-  width: 64px;
-  height: 64px;
-  border-color: rgba(255, 159, 67, 0.65);
-  color: var(--orange);
-}
-
-.touch-reso.is-down {
-  background: rgba(255, 159, 67, 0.3);
-  border-color: var(--orange);
+  box-shadow: 0 0 22px rgba(39, 229, 255, 0.45);
+  transform: scale(0.93);
 }
 
 .touch-left,
@@ -780,10 +913,72 @@ body.touch-mode[data-state='dying'] .touch-controls {
   height: 76px;
 }
 
+.touch-jump {
+  width: 96px;
+  height: 96px;
+  border-color: rgba(255, 209, 102, 0.8);
+  background: radial-gradient(circle at 50% 32%, rgba(74, 58, 22, 0.82), rgba(16, 13, 8, 0.78));
+  color: var(--gold);
+}
+
+.touch-jump.is-down {
+  background: radial-gradient(circle at 50% 40%, rgba(255, 209, 102, 0.55), rgba(56, 42, 12, 0.9));
+  border-color: var(--gold);
+  box-shadow: 0 0 26px rgba(255, 209, 102, 0.55);
+}
+
+.touch-echo {
+  width: 76px;
+  height: 76px;
+  border-color: rgba(168, 85, 247, 0.8);
+  background: radial-gradient(circle at 50% 32%, rgba(52, 26, 86, 0.86), rgba(14, 9, 28, 0.78));
+  color: #dcb6ff;
+}
+
+.touch-echo.is-down {
+  background: radial-gradient(circle at 50% 40%, rgba(168, 85, 247, 0.6), rgba(38, 16, 66, 0.9));
+  border-color: var(--purple);
+  box-shadow: 0 0 24px rgba(168, 85, 247, 0.55);
+}
+
+.touch-reso {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 30px; /* raised left of ECHO: thumb arc, never overlapping */
+  border-color: rgba(255, 159, 67, 0.8);
+  background: radial-gradient(circle at 50% 32%, rgba(70, 40, 16, 0.84), rgba(18, 11, 8, 0.78));
+  color: #ffc28a;
+}
+
+.touch-reso.is-down {
+  background: radial-gradient(circle at 50% 40%, rgba(255, 159, 67, 0.58), rgba(58, 30, 10, 0.9));
+  border-color: var(--orange);
+  box-shadow: 0 0 22px rgba(255, 159, 67, 0.55);
+}
+
+/* Tutorial guide: the ECHO button breathes purple when the player must press it. */
+.touch-echo.is-hint {
+  animation: touchHint 1s ease-in-out infinite;
+  border-color: var(--purple);
+}
+
+@keyframes touchHint {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.3), 0 0 14px rgba(168, 85, 247, 0.45);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(168, 85, 247, 0.35), 0 0 30px rgba(168, 85, 247, 0.8);
+    transform: scale(1.06);
+  }
+}
+
 .touch-label {
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.16em;
+  line-height: 1;
 }
 
 .ico {
@@ -815,11 +1010,23 @@ body.touch-mode[data-state='dying'] .touch-controls {
 }
 
 .ico-echo {
+  position: relative;
   width: 18px;
   height: 18px;
   border: 3px solid currentColor;
   border-radius: 50%;
   box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.22);
+}
+
+.ico-echo::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -5px 0 0 -3px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 8px solid currentColor;
 }
 
 .ico-reso {
@@ -832,75 +1039,52 @@ body.touch-mode[data-state='dying'] .touch-controls {
 
 body.touch-mode .hud-hint {
   bottom: calc(112px + var(--safe-bottom));
+  max-width: min(560px, 62vw);
   font-size: 13px;
 }
 
-.rotate-hint {
-  position: absolute;
-  left: 50%;
-  top: calc(58px + var(--safe-top));
-  z-index: 18;
-  display: none;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 159, 67, 0.5);
-  background: rgba(8, 12, 26, 0.84);
-  color: #ffd9b0;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(-50%);
-}
-
-@media (orientation: portrait) and (max-width: 900px) {
-  body.touch-mode .rotate-hint {
-    display: flex;
-  }
-}
-
-.rotate-icon {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--orange);
-  border-left-color: transparent;
-  border-radius: 3px;
-  transform: rotate(-20deg);
-}
-
+/* Compact landscape phones (about 360-430 px tall). Targets stay >= 54 px. */
 @media (max-height: 470px) {
   .touch-btn {
-    width: 62px;
-    height: 62px;
+    width: 66px;
+    height: 66px;
+    gap: 4px;
   }
 
   .touch-jump {
-    width: 80px;
-    height: 80px;
+    width: 88px;
+    height: 88px;
+  }
+
+  .touch-echo {
+    width: 68px;
+    height: 68px;
   }
 
   .touch-reso {
     width: 56px;
     height: 56px;
+    margin-bottom: 24px;
   }
 
   .touch-left,
   .touch-right {
-    width: 66px;
-    height: 66px;
+    width: 68px;
+    height: 68px;
   }
 
   .touch-cluster {
-    bottom: calc(8px + var(--safe-bottom));
+    bottom: calc(10px + var(--safe-bottom));
+    gap: 10px;
+  }
+
+  .touch-move,
+  .touch-actions {
     gap: 10px;
   }
 
   body.touch-mode .hud-hint {
-    bottom: calc(94px + var(--safe-bottom));
+    bottom: calc(100px + var(--safe-bottom));
     padding: 7px 12px;
     font-size: 12px;
   }
@@ -908,6 +1092,16 @@ body.touch-mode .hud-hint {
   .hud-hint {
     padding: 7px 14px;
     font-size: 13px;
+  }
+
+  .hud-tutorial {
+    top: calc(56px + var(--safe-top));
+    width: min(270px, 36vw);
+    padding: 9px 12px 9px;
+  }
+
+  .tut-text {
+    font-size: 12px;
   }
 
   .panel {
@@ -951,54 +1145,76 @@ body.touch-mode .hud-hint {
   }
 }
 
+/* Very narrow landscape screens (e.g. 568 x 320): shrink the clusters so the
+   left pad and the right buttons never touch. */
+@media (max-width: 600px) {
+  .touch-left,
+  .touch-right {
+    width: 60px;
+    height: 60px;
+  }
+
+  .touch-btn {
+    width: 58px;
+    height: 58px;
+  }
+
+  .touch-jump {
+    width: 78px;
+    height: 78px;
+  }
+
+  .touch-echo {
+    width: 62px;
+    height: 62px;
+  }
+
+  .touch-reso {
+    width: 54px;
+    height: 54px;
+    margin-bottom: 20px;
+  }
+
+  .touch-cluster,
+  .touch-move,
+  .touch-actions {
+    gap: 8px;
+  }
+
+  .touch-cluster {
+    bottom: calc(8px + var(--safe-bottom));
+  }
+
+  .touch-move {
+    left: calc(10px + var(--safe-left));
+  }
+
+  .touch-actions {
+    right: calc(10px + var(--safe-right));
+  }
+
+  .touch-label {
+    font-size: 9px;
+  }
+
+  body.touch-mode .hud-hint {
+    bottom: calc(92px + var(--safe-bottom));
+    max-width: 58vw;
+    font-size: 11px;
+  }
+
+  .hud-tutorial {
+    width: min(230px, 34vw);
+    top: calc(54px + var(--safe-top));
+  }
+
+  .tut-text {
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 380px) {
   .result-grid {
     grid-template-columns: 1fr;
-  }
-}
-
-/* ------------------------------------------------- narrow portrait phones
-   The HUD bar is too wide for a 360-430 px portrait viewport, so it wraps into
-   two rows: stage / score / pause on the first row, echo pips and the
-   Resonance meter on the second. The rotate hint moves below both rows. */
-@media (max-width: 640px) {
-  .hud-top {
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
-
-  .hud-spacer {
-    display: none;
-  }
-
-  .hud-chip.hud-stage {
-    order: 1;
-  }
-
-  .hud-chip.hud-score {
-    order: 2;
-  }
-
-  .hud-pause {
-    order: 3;
-    margin-left: auto;
-  }
-
-  .hud-chip.hud-echoes {
-    order: 4;
-  }
-
-  .hud-chip.hud-energy {
-    order: 5;
-  }
-
-  .hud-chip.hud-energy .energy-bar {
-    width: 96px;
-  }
-}
-
-@media (orientation: portrait) and (max-width: 900px) {
-  .rotate-hint {
-    top: calc(108px + var(--safe-top));
   }
 }
