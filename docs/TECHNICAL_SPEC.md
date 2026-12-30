@@ -1,4 +1,4 @@
-# AFTERMATH – THE WORLD BETRAYS YOU · Technical Specification (Prototype 0.1)
+# AFTERMATH – THE WORLD BETRAYS YOU · Technical Specification (Prototype 0.2)
 
 ## 1. Overview
 
@@ -50,7 +50,7 @@ Runtime dependencies: `three`. Dev dependency: `vite`. No other packages.
 | Progression | `progression/SaveManager.js` | versioned LocalStorage save with migration and memory fallback |
 | | `progression/ScoreManager.js` | score, multiplier, star rating, completion bonus |
 | Audio | `audio/AudioManager.js` | procedural Web Audio sounds bound to bus events, master gain, mute |
-| UI | `ui/MainMenu.js`, `ui/HUD.js`, `ui/PauseMenu.js`, `ui/ResultsScreen.js`, `ui/TouchControls.js`, `ui/settingsUI.js`, `ui/dom.js` | DOM UI modules |
+| UI | `ui/MainMenu.js`, `ui/HUD.js`, `ui/PauseMenu.js`, `ui/ResultsScreen.js`, `ui/TouchControls.js`, `ui/OrientationGate.js`, `ui/settingsUI.js`, `ui/dom.js` | DOM UI modules |
 
 ## 3. Game loop and fixed timestep
 
@@ -72,6 +72,8 @@ One `step(dt)` in `PLAYING`, in order:
 
 `_damage()` switches to `DYING` for 0.7 s, then `DEAD` with the death panel. `_onPortal()` switches to `COMPLETE` for 0.95 s of celebration, then `RESULTS`.
 
+**Portrait freeze (v0.2).** If `orientation.portrait` is true, `loop()` skips the fixed steps entirely and only calls `render(0, time)` — the simulation clock, physics and timers do not advance. `OrientationGate` additionally calls `game.handleOrientation(portrait)`: entering portrait while `PLAYING` calls `pause()` and sets `_orientationPaused`; `startStage()` does the same when a stage is requested in portrait. Leaving portrait calls `resume()` when `_orientationPaused` was set. A manual pause in landscape clears the flag, so an automatic resume never overrides a player's own pause.
+
 Rendering (`render(dt, time)`) is presentation only: particles, effects, echo visuals, player visuals, platform visuals, camera, background, `scene.render()`, HUD update.
 
 ## 4. Physics
@@ -89,11 +91,13 @@ Rendering (`render(dt, time)`) is presentation only: particles, effects, echo vi
 
 `EchoRecorder` keeps `{t, x, y, rot, vx, vy, grounded, jumps, jumpSeq}` samples every `1/30 s` plus `events` (`jump`, `double`, `land`). `stop()` returns `{samples, events, duration}` (or `null` when shorter than `minDuration`).
 
-`EchoPlayback` stores the data and advances a clock by `dt`. Position and rotation are linearly interpolated between the two samples around the clock. When the clock passes `duration`, the echo enters the hold phase for `ECHO_HOLD_TIME = 4.0 s` at the final pose, then fades for 0.6 s and is removed by `EchoManager`. The echo exposes a sensor `body` (`{x, y, hw: 0.4, hh: 0.45}`) used by switch zones, energy pillar zones and Resonance echo–echo distance checks. Echoes never enter the physics solver.
+`EchoPlayback` stores the data and advances a clock by `dt`. Position and rotation are linearly interpolated between the two samples around the clock. When the clock passes `duration`, the echo enters the hold phase for `ECHO_HOLD_TIME = 4.0 s` at the final pose, then fades for 0.6 s and is removed by `EchoManager`. The echo exposes a sensor `body` (`{x, y, hw: 0.4, hh: 0.45, echo: true, echoIndex}`) used by switch zones, energy pillar zones and Resonance echo–echo distance checks; `echo: true` and `echoIndex` (updated by `setColorIndex`) tell a sensor that an echo, not the player, is acting. Echoes never enter the physics solver.
+
+**Echo visuals (v0.2).** The echo mesh is a hollow ring + faint body disc + glow + a white play triangle (`ShapeGeometry`) at the centre + a `1.0 × 0.07` time bar whose left edge is the pivot (`geometry.translate(0.5, 0, 0)`); `renderVisual` sets `timer.scale.x` to the remaining fraction of the timeline (replay) or of the 4 s hold, and spins the ring. `activateFlash()` sets `flash = 1` (decays at 3.2 / s) which scales and brightens the ring; `EchoManager.flashByIndex(colorIndex)` calls it and emits a ring + particles in the echo colour. The player gains a recording mark (`Player.recGroup`: two arcs + a dot, driven by `setRecording(flag)` each rendered frame and by `Game.render`: playing + `echoEnabled` + `recorder.active`).
 
 ## 6. World triggers
 
-- **Switch:** zone above the pad (`hw = w/2 - 0.04`, `hh = 0.5`). `active` while any body (player or echo) overlaps; `engaged = active` plus a 0.12 s linger.
+- **Switch:** zone above the pad (`hw = w/2 - 0.04`, `hh = 0.5`). `active` while any body (player or echo) overlaps; `engaged = active` plus a 0.12 s linger. `WorldEvents` finds which echo overlaps (`echoIndex`) and passes it to `engage(active, byEcho, dt, echoIndex)`. When a switch turns active because of an echo, the pad turns in the echo colour, a white ring pops, and an `echo:interact { kind: 'switch', id, echoIndex }` record is queued. The queue is emitted after the switch-group pass so the echo message is the last HUD toast of that step. An energy pillar does the same on completion (`echo:interact { kind: 'device', id, echoIndex }`) and tints its core in the echo colour while an echo charges it. `HUD` listens to `echo:interact` for the toast, `Game` calls `echoes.flashByIndex`, `AudioManager` plays `echoInteract(echoIndex)` (base pitch 660 + 110 × echoIndex).
 - **Switch groups:** a gate with `mode: 'switch'` and a matching `group` opens while every switch in its group is engaged. `stayOpen` is a grace timer; the slab's physics body is removed from collision while open and restored when closed. When all switches become `active` at the same time, `resonance.onSwitchGroup()` fires (+10 energy, small pulse, combo +1).
 - **Signal gates:** `mode: 'signal'` with `gate` and `required`. Open while at least `required` Receivers with that `gate` tag are active. They stay open for the rest of the attempt.
 - **Energy pillar:** zone `w/2 + 0.18` wide and 0.95 high above the floor. Any body charges it at `1 / chargeTime` per second; when complete it emits `energy` (default 25), starts its cooldown, scores +25 and tells `resonance.onDeviceCharged()`. Two different pillars completed within 6 s fire a sequence pulse (+1 combo, +10 energy effectively from the pillar but combo via the sequence).
@@ -143,6 +147,25 @@ LocalStorage key `aftermath.save.v1`:
 
 `AudioManager` creates the `AudioContext` lazily on the first `pointerdown` or `keydown` (`unlock()`), so nothing plays before a user gesture. Sounds are generated with oscillators, gain envelopes and a cached noise buffer: jump, double jump, land, echo create, echo blip, echo end, switch, device charge, gate, pulse, node hit, fake-floor warning and collapse, phantom warning, gravity warning, gravity flip and restore, death, completion, UI click, denied pulse. All are connected through one master gain (`master`, 0–1) and muted by the SOUND toggle (`sfx`). Settings changes are applied live and persisted.
 
+## 10.1 Orientation gate and landscape-only layout (v0.2)
+
+`ui/OrientationGate.js` is created in `Game._buildUI` and initialised in `Game.init` after touch mode is set.
+
+- `OrientationGate.isPortrait()` returns `window.innerHeight > window.innerWidth`. `refresh()` runs on `resize`, `orientationchange`, `screen.orientation.change` and the `(orientation: portrait)` media query. On a change it toggles `body.orientation-locked` and `.orientation-gate.is-active` and calls `game.handleOrientation(portrait)`.
+- The overlay is a fixed, full-viewport flex layer (z-index 200, inside `#ui-root`) with a phone outline, the title `ROTATE YOUR DEVICE` and one line of text. CSS hides the HUD and the touch layer while `body.orientation-locked` is set, and the touch layer is only displayed in `playing` / `dying` anyway.
+- `tryLock()` runs once on the first `pointerdown` / `keydown`. It returns immediately if `screen.orientation.lock` is missing (`lockState = 'unsupported'`) or if neither touch mode nor a coarse pointer is present (desktop stays windowed). Otherwise it requests fullscreen on `document.documentElement`, then calls `screen.orientation.lock('landscape')`. Every call is wrapped in try/catch and `.catch()`; `lockState` ends as `pending`, `locked`, `denied` or `unsupported`. The overlay never depends on the lock.
+- `SceneManager.resize()` is called again when the orientation changes so the renderer and camera aspect follow the new viewport.
+- `CameraController.setAspect` is unchanged; landscape aspects ≥ 1 always show at least 14 world units vertically and at least 16 horizontally.
+- CSS: the old portrait HUD wrap, the old `rotate-hint` element and its portrait media queries are removed. HUD breakpoints: ≤ 1100 px hides stage name and timer; ≤ 720 px also hides the recorder meter/label and narrows the energy bar so the pause button stays on screen. Touch controls use size steps at `max-height: 470px` (66 / 68 / 56 / 88 px), `max-width: 600px` (58 / 62 / 54 / 78 px) and defaults 72 / 76 / 64 / 96 px; RESO is raised by `margin-bottom` to form a thumb arc.
+
+## 10.2 Touch input handling (v0.2)
+
+`TouchControls` keeps `Map<pointerId, {action, btn}>`. `pointerdown` on a `[data-touch]` button (only when touch mode is on) prevents the default, captures the pointer, stores the mapping, adds `.is-down` and calls `InputManager.setVirtual(action, true)`. `pointerup`, `pointercancel` and `lostpointercapture` remove that pointer and release the action only if no other pointer (or held key) still uses it. `releaseAll()` clears the map, every virtual action and every `.is-down`. `window.blur` and `visibilitychange` release everything. A document-level `touchmove` listener calls `preventDefault()` while touch mode is on and `body.dataset.state` is `playing` or `dying`; `gesturestart` is prevented in the same states. `setHint(action, flag)` toggles `.is-hint` (used by the stage 03 tutorial on ECHO).
+
+## 10.3 Echo tutorial data (v0.2)
+
+A stage may define `tutorial: { title, done, steps: [{ check, text }] }`. `HUD.show(stageDef)` stores it, renders the card (`aside.hud-tutorial`, step count, text, dots) and `HUD._updateTutorial(dt, game)` checks the current step in `update()`. Checks: `playerOnPlate` (player body overlaps any switch zone), `echoOnPlate` (any echo body overlaps any switch zone), `gateOpen` (any gate is open), `nearExit` (player x ≥ exit.x − 3). Steps advance in order and never go back; when all are done the card fades (`is-done`). Only stage 03 defines a tutorial, so other stages show no card.
+
 ## 11. Rendering and performance
 
 - Single WebGL renderer, antialias on, pixel ratio capped at 2, orthographic camera. World objects are `MeshBasicMaterial` (no lights) with additive glow sprites and line loops; geometry and materials are shared per stage through `MaterialCache` and disposed in `LevelManager.unload()`.
@@ -154,7 +177,7 @@ LocalStorage key `aftermath.save.v1`:
 
 ## 12. QA hooks
 
-- `window.aftermath` is the `Game` instance (used by the automated tests in `docs/TESTING.md`).
+- `window.aftermath` is the `Game` instance (used by the automated tests in `docs/TESTING.md`). `aftermath.orientation` exposes `portrait`, `lockState` and `refresh()`; `aftermath.hud.tutStep` exposes the tutorial progress; `aftermath.player.recording` and `recGroup.visible` expose the recording mark.
 - URL parameters: `?stage=1..5` starts that stage directly; `?menu=levels` or `?menu=settings` opens that menu view; `?touch=1` / `?touch=0` forces touch mode on or off.
 - `InputManager.setVirtual(action, bool)` is the same entry point the touch buttons use, so scripted input exercises the real gameplay path.
 
