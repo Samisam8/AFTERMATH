@@ -21,7 +21,7 @@ import { HUD } from '../ui/HUD.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
 import { ResultsScreen } from '../ui/ResultsScreen.js';
 import { TouchControls } from '../ui/TouchControls.js';
-import { OrientationGate } from '../ui/OrientationGate.js';
+import { ViewportGate } from '../ui/ViewportGate.js';
 
 /** Fixed physics step: 120 Hz. Logic is frame-rate independent. */
 export const FIXED_DT = 1 / 120;
@@ -126,7 +126,6 @@ export class Game {
     this.dyingInfo = null;
     this.completeT = 0;
     this.lastResult = null;
-    this._orientationPaused = false; // paused automatically because the device is in portrait
     this.acc = 0;
     this.last = 0;
     this.raf = 0;
@@ -147,7 +146,7 @@ export class Game {
     this.pauseMenu = new PauseMenu({ root: uiRoot, bus: this.bus, game: this });
     this.results = new ResultsScreen({ root: uiRoot, bus: this.bus, game: this });
     this.touch = new TouchControls({ root: uiRoot, input: this.input, game: this });
-    this.orientation = new OrientationGate({ root: uiRoot, game: this });
+    this.viewport = new ViewportGate({ game: this });
   }
 
   _subscribe() {
@@ -163,6 +162,10 @@ export class Game {
     b.on('device:charged', () => this._shake(0.05, 0.15));
     b.on('gate:changed', (e) => {
       if (e.open) this.camera.punchZoom(0.02);
+    });
+    // A plate going down gets a tiny tap of shake (player or echo).
+    b.on('switch:changed', (e) => {
+      if (e.active) this._shake(0.045, 0.12);
     });
     b.on('trap:triggered', () => this._shake(0.24, 0.32));
     b.on('trap:armed', () => this._shake(0.08, 0.2));
@@ -192,8 +195,6 @@ export class Game {
   /** Call once at boot: attaches listeners and starts the render loop. */
   init() {
     this.input.attach(window);
-    window.addEventListener('resize', () => this.scene.resize());
-    window.addEventListener('orientationchange', () => setTimeout(() => this.scene.resize(), 120));
     // Audio starts only after a user gesture.
     window.addEventListener('pointerdown', () => this.audio.unlock(), { passive: true });
     window.addEventListener('keydown', (e) => {
@@ -210,8 +211,9 @@ export class Game {
       (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0;
     this.touch.setEnabled(touchParam === '1' || (touchParam !== '0' && coarse));
 
-    // Landscape-only layout: shows the rotate overlay and pauses/resumes play.
-    this.orientation.init();
+    // Landscape layout: native in landscape, rotated virtual landscape in portrait.
+    // It also listens for resize / orientation changes and resizes the scene.
+    this.viewport.init();
 
     this._applySettings();
     this.toMenu(params.get('menu') === 'levels' || params.get('menu') === 'settings' ? params.get('menu') : 'main');
@@ -227,19 +229,10 @@ export class Game {
   }
 
   /**
-   * Called by OrientationGate whenever the viewport turns portrait or landscape.
-   * Portrait pauses and freezes play; landscape resumes automatically.
+   * Called by ViewportGate when the viewport size or orientation changes.
+   * The layout is handled in CSS; the scene only needs to follow the new size.
    */
-  handleOrientation(portrait) {
-    if (portrait) {
-      if (this.state === GameState.PLAYING) {
-        this.pause();
-        this._orientationPaused = true;
-      }
-    } else if (this._orientationPaused) {
-      this._orientationPaused = false;
-      if (this.state === GameState.PAUSED) this.resume();
-    }
+  onViewportChange() {
     this.scene.resize();
     this.last = performance.now();
   }
@@ -390,11 +383,6 @@ export class Game {
     this.input.clearEdges();
     this.last = performance.now();
     this.bus.emit('stage:started', { index: this.stageIndex, id: stageDef.id, name: stageDef.name, freshRun });
-    // A stage started while the device is portrait waits on the pause screen.
-    if (this.orientation && this.orientation.portrait) {
-      this.pause();
-      this._orientationPaused = true;
-    }
   }
 
   /** RETRY after a death: respawn with a fresh attempt, score and timer keep running. */
@@ -422,7 +410,6 @@ export class Game {
 
   pause() {
     if (this.state !== GameState.PLAYING) return;
-    if (!(this.orientation && this.orientation.portrait)) this._orientationPaused = false;
     this.input.setActive(false);
     this.touch.releaseAll();
     this._setState(GameState.PAUSED);
@@ -594,12 +581,6 @@ export class Game {
     this.last = now;
     if (!(frameDt > 0)) frameDt = 0;
     if (frameDt > 0.1) frameDt = 0.1;
-
-    // Portrait: the rotate overlay is up and the simulation is frozen.
-    if (this.orientation && this.orientation.portrait) {
-      this.render(0, now / 1000);
-      return;
-    }
 
     const s = this.state;
     if (s === GameState.PLAYING || s === GameState.DYING || s === GameState.COMPLETE) {
