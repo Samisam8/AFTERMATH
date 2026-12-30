@@ -30,6 +30,7 @@ export class Switch {
     this.pressAnim = 0;
     this.byEcho = false; // the plate is held by an echo, not the player
     this.echoIndex = -1; // colour index of that echo
+    this.pulseT = 0; // timer for the "held by an echo" pulse ring
 
     this._buildVisuals(ctx);
   }
@@ -96,7 +97,21 @@ export class Switch {
     const c = this.active ? (this.byEcho && this.echoIndex >= 0 ? ECHO_COLORS[this.echoIndex % ECHO_COLORS.length] : COLORS.gold) : COLORS.cyan;
     this.ringMat.color.setHex(c);
     this.lightMat.color.setHex(c);
-    this.lightMat.opacity = 0.55 + 0.35 * Math.sin(time * 5 + this.cx);
+    if (this.active && this.byEcho) {
+      // Held by an echo: bright blink plus a slow pulse ring in the echo colour,
+      // so the plate visibly stays down on its own (v0.3).
+      this.lightMat.opacity = 0.72 + 0.28 * Math.sin(time * 10);
+      this.pulseT -= dt;
+      if (this.pulseT <= 0) {
+        this.pulseT = 0.55;
+        const cc = this.ctx;
+        if (cc.effects) cc.effects.ring(this.cx, this.top + 0.3, c, { r0: 0.35, r1: 1.05, dur: 0.45, width: 0.07, opacity: 0.42 });
+        if (cc.particles) cc.particles.burst(this.cx, this.top + 0.22, 3, c, 1.6, 0.35, { dirY: 1, spread: 0.9 });
+      }
+    } else {
+      this.pulseT = 0;
+      this.lightMat.opacity = 0.55 + 0.35 * Math.sin(time * 5 + this.cx);
+    }
   }
 
   dispose() {

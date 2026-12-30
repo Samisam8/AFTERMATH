@@ -3,7 +3,7 @@ import { Movement } from './Movement.js';
 import { Abilities } from './Abilities.js';
 import { Body } from '../physics/Physics2D.js';
 import { CollisionLayers, DYNAMIC_MASK } from '../physics/CollisionLayers.js';
-import { COLORS, clamp, approach, makeGlowSprite } from '../core/Visuals.js';
+import { COLORS, clamp, approach, makeGlowSprite, makeLabelSprite } from '../core/Visuals.js';
 
 export const PLAYER_HW = 0.34;
 export const PLAYER_HH = 0.42;
@@ -104,6 +104,12 @@ export class Player {
     this.recGroup.add(arc1, arc2, recDot);
     this.recGroup.visible = false;
     this.group.add(this.recGroup);
+
+    // In-world REC sign above the orb while the recorder captures (v0.3).
+    this.recLabel = makeLabelSprite('REC', { color: '#ffffff', bg: 'rgba(122,14,32,0.92)', border: '#ff465d', fontSize: 34, h: 56, scale: 0.4, letter: 2 });
+    this.recLabel.position.set(0, 1.05, 0.05);
+    this.recLabel.visible = false;
+    this.group.add(this.recLabel);
 
     this.group.visible = false;
     parent.add(this.group);
@@ -277,11 +283,14 @@ export class Player {
     this.ring.scale.setScalar(1 + 0.04 * Math.sin(time * 5.5));
     this.glow.material.opacity = 0.48 + 0.08 * Math.sin(time * 5);
     this.recGroup.visible = this.recording;
+    this.recLabel.visible = this.recording;
     if (this.recording) {
       const blink = 0.5 + 0.5 * Math.sin(time * 9);
       this.recMat.opacity = 0.45 + 0.5 * blink;
       this.recGroup.rotation.z = time * 2.2;
       this.recGroup.scale.setScalar(1 + 0.04 * blink);
+      this.recLabel.position.y = 1.05 * this.gravitySign;
+      this.recLabel.material.opacity = 0.62 + 0.38 * blink;
     }
   }
 

@@ -32,12 +32,13 @@ export default {
   gates: [{ id: 'd1', x: 24.6, top: 0, w: 0.9, h: 4.2, mode: 'switch', group: 'door1', stayOpen: 0.15 }],
   tutorial: {
     title: 'HOW TO ECHO',
-    done: 'Done. The echo held the plate, and the door stayed open for you.',
+    done: 'Solved. The echo did the waiting. You did the running.',
+    // `icon` picks the small pictogram shown under the text (HUD PICTO).
     steps: [
-      { check: 'playerOnPlate', text: 'Walk onto the glowing plate. The door ahead needs weight on it.' },
-      { check: 'echoOnPlate', text: 'Press ECHO (E). An echo copies your last moves from the start of the stage.' },
-      { check: 'gateOpen', text: 'Your echo replays your walk to the plate and holds it. The door opens only while it stands there.' },
-      { check: 'nearExit', text: 'Run through the door before the echo fades. The golden portal is the exit.' },
+      { check: 'playerOnPlate', icon: 'walk', text: 'Stand on the glowing plate.' },
+      { check: 'echoOnPlate', icon: 'call', text: 'Press ECHO. Your echo repeats your walk.' },
+      { check: 'gateOpen', icon: 'hold', text: 'Your echo holds the plate. The door is open.' },
+      { check: 'nearExit', icon: 'run', text: 'Run through the door!' },
     ],
   },
   hints: [
