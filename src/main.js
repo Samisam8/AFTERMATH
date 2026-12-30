@@ -1,7 +1,7 @@
 import { Game } from './core/Game.js';
 
 /**
- * AFTERMATH – THE WORLD BETRAYS YOU — entry point (SAKKA LABS, Prototype 0.1).
+ * AFTERMATH – THE WORLD BETRAYS YOU — entry point (SAKKA LABS, Prototype 0.2).
  * Boots the Game against the markup in index.html. If WebGL is unavailable the
  * player gets a readable message instead of a blank screen.
  */

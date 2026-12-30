@@ -146,6 +146,13 @@ export class AudioManager {
     this._tone({ freq: 620, to: 760, type: 'sine', dur: 0.09, gain: 0.05 });
   }
 
+  /** An echo pressed a plate or charged a pillar: a two-note chime pitched per echo. */
+  echoInteract(echoIndex = 0) {
+    const base = 660 + (echoIndex % 3) * 110;
+    this._tone({ freq: base, to: base * 1.5, type: 'triangle', dur: 0.14, gain: 0.1 });
+    this._tone({ freq: base * 1.5, to: base * 1.5, type: 'sine', dur: 0.18, gain: 0.07, delay: 0.08 });
+  }
+
   echoEmpty() {
     this._tone({ freq: 200, to: 150, type: 'square', dur: 0.12, gain: 0.05 });
   }
@@ -274,6 +281,7 @@ export class AudioManager {
       if (e.type === 'jump' || e.type === 'double') this.echoBlip();
     });
     b.on('echo:empty', () => this.echoEmpty());
+    b.on('echo:interact', (e) => this.echoInteract(e.echoIndex ?? 0));
     b.on('switch:changed', (e) => (e.active ? this.switchOn() : this.switchOff()));
     b.on('device:charged', () => this.deviceCharged());
     b.on('gate:changed', (e) => (e.open ? this.gateOpen() : this.gateClose()));
