@@ -109,6 +109,17 @@ export class EchoManager {
     for (let i = 0; i < this.echoes.length; i++) this.echoes[i].sleeping = flag;
   }
 
+  /** An echo with this colour index just pressed a plate or charged a pillar. */
+  flashByIndex(colorIndex) {
+    for (let i = 0; i < this.echoes.length; i++) {
+      const e = this.echoes[i];
+      if (e.colorIndex !== colorIndex) continue;
+      e.activateFlash();
+      if (this.effects) this.effects.ring(e.x, e.y, e.color, { r0: 0.3, r1: 1.6, dur: 0.42, width: 0.14 });
+      if (this.particles) this.particles.burst(e.x, e.y, 10, e.color, 3.4, 0.4);
+    }
+  }
+
   /** Remove every echo (respawn, stage change, menu). */
   clear(silent = false) {
     while (this.echoes.length) {

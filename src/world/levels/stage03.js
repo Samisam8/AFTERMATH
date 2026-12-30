@@ -30,10 +30,20 @@ export default {
   // a player who runs straight off the plate cannot reach the door before it
   // closes. Only the echo holding the plate keeps it open.
   gates: [{ id: 'd1', x: 24.6, top: 0, w: 0.9, h: 4.2, mode: 'switch', group: 'door1', stayOpen: 0.15 }],
+  tutorial: {
+    title: 'HOW TO ECHO',
+    done: 'Done. The echo held the plate, and the door stayed open for you.',
+    steps: [
+      { check: 'playerOnPlate', text: 'Walk onto the glowing plate. The door ahead needs weight on it.' },
+      { check: 'echoOnPlate', text: 'Press ECHO (E). An echo copies your last moves from the start of the stage.' },
+      { check: 'gateOpen', text: 'Your echo replays your walk to the plate and holds it. The door opens only while it stands there.' },
+      { check: 'nearExit', text: 'Run through the door before the echo fades. The golden portal is the exit.' },
+    ],
+  },
   hints: [
-    { minX: 0.5, maxX: 10.8, text: 'Press E to leave an echo of your last moves. It replays them from where they began.' },
-    { minX: 14.1, maxX: 24.2, text: 'Stand on the plate, then press E. The echo will take your place and hold it.' },
-    { minX: 24.4, maxX: 28.6, text: 'The door stays open while the plate is pressed.' },
+    { minX: 0.5, maxX: 10.8, text: 'Follow the steps on the left. You cannot press the plate and pass the door at the same time.' },
+    { minX: 14.1, maxX: 24.2, text: 'On the plate: press ECHO. Your echo will replay your walk and hold the plate.' },
+    { minX: 24.4, maxX: 28.6, text: 'Through the door. The plate only works while someone stands on it.' },
   ],
   director: {
     enabled: true,
