@@ -21,6 +21,7 @@ import { HUD } from '../ui/HUD.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
 import { ResultsScreen } from '../ui/ResultsScreen.js';
 import { TouchControls } from '../ui/TouchControls.js';
+import { OrientationGate } from '../ui/OrientationGate.js';
 
 /** Fixed physics step: 120 Hz. Logic is frame-rate independent. */
 export const FIXED_DT = 1 / 120;
@@ -125,6 +126,7 @@ export class Game {
     this.dyingInfo = null;
     this.completeT = 0;
     this.lastResult = null;
+    this._orientationPaused = false; // paused automatically because the device is in portrait
     this.acc = 0;
     this.last = 0;
     this.raf = 0;
@@ -145,6 +147,7 @@ export class Game {
     this.pauseMenu = new PauseMenu({ root: uiRoot, bus: this.bus, game: this });
     this.results = new ResultsScreen({ root: uiRoot, bus: this.bus, game: this });
     this.touch = new TouchControls({ root: uiRoot, input: this.input, game: this });
+    this.orientation = new OrientationGate({ root: uiRoot, game: this });
   }
 
   _subscribe() {
@@ -171,6 +174,19 @@ export class Game {
     b.on('director:event', (e) => {
       if (e.kind !== 'hint') this._shake(0.08, 0.2);
     });
+    // Echo interaction feedback: the echo that pressed a plate / charged a pillar pops.
+    b.on('echo:interact', (e) => {
+      this.echoes.flashByIndex(e.echoIndex ?? 0);
+      this._shake(0.05, 0.14);
+    });
+    // Landing and jump feedback: a small ground ring under the orb (subtle).
+    b.on('player:landed', (e) => {
+      if (e.impact < 7) return;
+      this.effects.ring(e.x, e.y - 0.42, COLORS.cyan, { r0: 0.18, r1: 0.5 + Math.min(e.impact, 22) * 0.035, dur: 0.26, width: 0.07, opacity: 0.5 });
+    });
+    b.on('player:jump', (e) => {
+      this.effects.ring(e.x, e.y - 0.42, e.kind === 'double' ? COLORS.purple : COLORS.cyan, { r0: 0.12, r1: 0.55, dur: 0.24, width: 0.06, opacity: 0.45 });
+    });
   }
 
   /** Call once at boot: attaches listeners and starts the render loop. */
@@ -194,6 +210,9 @@ export class Game {
       (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0;
     this.touch.setEnabled(touchParam === '1' || (touchParam !== '0' && coarse));
 
+    // Landscape-only layout: shows the rotate overlay and pauses/resumes play.
+    this.orientation.init();
+
     this._applySettings();
     this.toMenu(params.get('menu') === 'levels' || params.get('menu') === 'settings' ? params.get('menu') : 'main');
 
@@ -205,6 +224,24 @@ export class Game {
 
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /**
+   * Called by OrientationGate whenever the viewport turns portrait or landscape.
+   * Portrait pauses and freezes play; landscape resumes automatically.
+   */
+  handleOrientation(portrait) {
+    if (portrait) {
+      if (this.state === GameState.PLAYING) {
+        this.pause();
+        this._orientationPaused = true;
+      }
+    } else if (this._orientationPaused) {
+      this._orientationPaused = false;
+      if (this.state === GameState.PAUSED) this.resume();
+    }
+    this.scene.resize();
+    this.last = performance.now();
   }
 
   _onKey(event) {
@@ -353,6 +390,11 @@ export class Game {
     this.input.clearEdges();
     this.last = performance.now();
     this.bus.emit('stage:started', { index: this.stageIndex, id: stageDef.id, name: stageDef.name, freshRun });
+    // A stage started while the device is portrait waits on the pause screen.
+    if (this.orientation && this.orientation.portrait) {
+      this.pause();
+      this._orientationPaused = true;
+    }
   }
 
   /** RETRY after a death: respawn with a fresh attempt, score and timer keep running. */
@@ -380,6 +422,7 @@ export class Game {
 
   pause() {
     if (this.state !== GameState.PLAYING) return;
+    if (!(this.orientation && this.orientation.portrait)) this._orientationPaused = false;
     this.input.setActive(false);
     this.touch.releaseAll();
     this._setState(GameState.PAUSED);
@@ -552,6 +595,12 @@ export class Game {
     if (!(frameDt > 0)) frameDt = 0;
     if (frameDt > 0.1) frameDt = 0.1;
 
+    // Portrait: the rotate overlay is up and the simulation is frozen.
+    if (this.orientation && this.orientation.portrait) {
+      this.render(0, now / 1000);
+      return;
+    }
+
     const s = this.state;
     if (s === GameState.PLAYING || s === GameState.DYING || s === GameState.COMPLETE) {
       this.acc += frameDt;
@@ -577,6 +626,8 @@ export class Game {
       this.effects.update(dt);
     }
     this.echoes.renderVisual(dt, time);
+    // In-world recording sign around the orb while the recorder is capturing.
+    this.player.setRecording(!!(this.stageDef && s === GameState.PLAYING && this.stageDef.echoEnabled && this.recorder.active));
     this.player.render(dt, time);
 
     const hasStage = !!this.stageDef && s !== GameState.MENU;
