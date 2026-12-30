@@ -1,10 +1,10 @@
 # AFTERMATH – THE WORLD BETRAYS YOU
 
-**SAKKA LABS · Prototype 0.1** · single-player 2D side-view platformer for the browser
+**SAKKA LABS · Prototype 0.2** · single-player 2D side-view platformer for the browser · **landscape only**
 
 You are a small glowing orb in a level that lies to you. Leave **echoes** of your own past moves, let them hold switches and charge pillars, survive four kinds of betrayal, and build a **Resonance** chain to open the way out.
 
-- **Play (GitHub Pages):** https://samisam8.github.io/AFTERMATH/
+- **Play (GitHub Pages):** https://samisam8.github.io/AFTERMATH/ — turn your phone sideways; portrait shows a rotate overlay.
 - **Stack:** Three.js (orthographic camera), plain ES modules, Vite, custom 2D physics, Web Audio (procedural sounds), LocalStorage saves.
 - **Runtime dependencies:** `three` only. **Dev dependency:** `vite` only.
 - **No** backend, accounts, ads, monetization, external CDN assets or downloaded audio.
@@ -33,9 +33,13 @@ The build uses a relative base (`base: './'`), so `dist/` runs from any sub-path
 
 Touch mode turns on by itself on touch devices. Add `?touch=1` to force it on a desktop, or `?touch=0` to force it off.
 
-## Features (Prototype 0.1)
+**Landscape only (v0.2).** The game is built for landscape orientation. In portrait, a full-screen "ROTATE YOUR DEVICE" overlay covers the screen, play pauses automatically and the controls are hidden. Turning the device back to landscape hides the overlay and resumes play. On phones the game asks the browser for a landscape orientation lock (Screen Orientation API) on the first tap, after requesting fullscreen; this is best-effort and the overlay is the fallback when the browser refuses.
+
+## Features (Prototype 0.2)
 
 - **Five stages**, each with its own idea, its own par time and a real exit portal: `01 AWAKENING`, `02 FIRST BETRAYAL`, `03 THE ECHO`, `04 FALSE PATH`, `05 RESONANCE`.
+- **Landscape-only layout (new in 0.2):** no portrait play. A rotate-device overlay, automatic pause and auto-resume on rotation, a landscape HUD and a landscape touch layout for every phone size.
+- **Clear echo mechanic (new in 0.2):** a white recording ring orbits the orb while the recorder runs (plus the pulsing REC dot on the HUD). An echo is a hollow, translucent bubble with a play triangle and a draining time bar, so it never looks like the player. When an echo presses a plate or charges a pillar, the plate / pillar turns in the echo colour, the echo pops with a ring, a chime plays and a toast names the echo (for example "ECHO 1 HOLDS THE PLATE"). Stage 03 has a four-step tutorial card on the left that advances by itself as you play.
 - **Movement:** acceleration and braking, variable jump height, double jump, coyote time (0.10 s), jump buffering (0.12 s), fixed 120 Hz physics.
 - **Echo system:** the recorder always records since the stage start, the last respawn or the last echo. Press **E** to deposit the recording as an echo and start a new one. The echo replays that path exactly, then **holds its final pose for 4 s**. Up to **three echoes** are live (the fourth evicts the oldest). Echo colours by order: cyan, purple, orange. Echoes stand on pressure plates, charge energy pillars and take part in Resonance.
 - **Four trap types:** FakeFloor (warning, then collapse), MovingWall (readable rhythm, pushes instead of trapping), PhantomPlatform (periodic or "vanishes after you stand on it"), GravityTrap (warning, then temporary reversed gravity, safe restore).
@@ -43,7 +47,7 @@ Touch mode turns on by itself on touch devices. Add `?touch=1` to force it on a 
 - **Troll Director:** a small rule-based system that reacts to repeated jumps, pacing, time spent in an area and trap failures with the events listed in the stage data (hints, gentler timing, arming a dormant trap, revealing a hidden stepping stone, giving energy). It never repeats a trick in one attempt, never fires while you are dead or airborne, and never arms a trap under or next to you.
 - **Full UI:** main menu, level select with stars and best runs, settings (sound, volume, screen shake, particles), HUD, pause menu, death screen with reason and instant retry, results screen with score, time, deaths, best combo, stars and NEXT STAGE.
 - **Saves:** progress and settings in LocalStorage (`aftermath.save.v1`, versioned with a migration function), with a safe in-memory fallback when storage is unavailable.
-- **Touch controls** with large targets, no page scroll or zoom during play, landscape-first, portrait playable with a rotation hint.
+- **Touch controls (reworked in 0.2):** LEFT / RIGHT bottom-left; RESO (orange, raised), ECHO (purple) and JUMP (large, gold) bottom-right. Targets are 54–96 px, clusters never overlap, every pointer is tracked by id so multi-touch does not stick, and browser scroll / zoom gestures are swallowed during play.
 - **Procedural audio** (Web Audio API, starts after the first key press or tap) with independent sound and volume settings.
 
 ## Project structure
@@ -65,7 +69,7 @@ src/resonance/{ResonanceManager,ChainReaction}.js
 src/director/TrollDirector.js
 src/progression/{SaveManager,ScoreManager}.js
 src/audio/AudioManager.js
-src/ui/{dom,settingsUI,MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls}.js
+src/ui/{dom,settingsUI,MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls,OrientationGate}.js
 docs/{BRIEF,GDD,TECHNICAL_SPEC,ROADMAP,TESTING}.md
 ```
 
@@ -80,7 +84,8 @@ docs/{BRIEF,GDD,TECHNICAL_SPEC,ROADMAP,TESTING}.md
 
 ## Known limitations
 
-- Automated browser tests ran in headless Chromium with software WebGL. Real GPUs, phones and other browsers were not tested. See `docs/TESTING.md`.
+- Automated browser tests ran in headless Chromium with software WebGL. Real GPUs, phones and other browsers were not tested, and no real touchscreen was used (touch buttons were pressed with pointer/mouse events at their on-screen positions). See `docs/TESTING.md`.
+- Orientation locking is best-effort: it depends on the browser and usually needs fullscreen. Where the lock is refused or unsupported, the portrait overlay still blocks play until the device is turned to landscape.
 - Sound is synthesised and was verified only as "audio context runs"; nobody auditioned the sounds by ear in the test environment.
 - Echoes replay a recorded position timeline; they are not physical bodies, so they do not block or push the player.
 - No gamepad support, no key rebinding, no localisation (English only).
@@ -94,4 +99,4 @@ Manual alternative: `npm run build`, then publish the contents of `dist/` on any
 
 ## Credits
 
-Design and code: SAKKA LABS. Prototype 0.1. Built with [Three.js](https://threejs.org/) and [Vite](https://vite.dev/). Inspired by the spirit of "the level lies to you" platformers; no levels, art, characters or assets were copied from any existing game. MIT licence (see `LICENSE`).
+Design and code: SAKKA LABS. Prototype 0.2. Built with [Three.js](https://threejs.org/) and [Vite](https://vite.dev/). Inspired by the spirit of "the level lies to you" platformers; no levels, art, characters or assets were copied from any existing game. MIT licence (see `LICENSE`).
