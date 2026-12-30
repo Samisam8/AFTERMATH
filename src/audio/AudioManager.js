@@ -157,6 +157,13 @@ export class AudioManager {
     this._tone({ freq: 200, to: 150, type: 'square', dur: 0.12, gain: 0.05 });
   }
 
+  /** Tutorial card finished: a short rising chime (v0.3). */
+  tutorialDone() {
+    this._tone({ freq: 660, to: 660, type: 'triangle', dur: 0.12, gain: 0.08 });
+    this._tone({ freq: 880, to: 880, type: 'triangle', dur: 0.12, gain: 0.08, delay: 0.09 });
+    this._tone({ freq: 1320, to: 1320, type: 'sine', dur: 0.2, gain: 0.07, delay: 0.18 });
+  }
+
   switchOn() {
     this._tone({ freq: 587, to: 880, type: 'triangle', dur: 0.14, gain: 0.13 });
   }
@@ -282,6 +289,7 @@ export class AudioManager {
     });
     b.on('echo:empty', () => this.echoEmpty());
     b.on('echo:interact', (e) => this.echoInteract(e.echoIndex ?? 0));
+    b.on('tutorial:done', () => this.tutorialDone());
     b.on('switch:changed', (e) => (e.active ? this.switchOn() : this.switchOff()));
     b.on('device:charged', () => this.deviceCharged());
     b.on('gate:changed', (e) => (e.open ? this.gateOpen() : this.gateClose()));

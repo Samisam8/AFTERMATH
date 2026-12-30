@@ -1,5 +1,13 @@
 import { CSS_COLORS, clamp, formatTime } from '../core/Visuals.js';
 
+/** Small CSS pictograms shown in the tutorial card (one idea per step, no reading needed). */
+const PICTO = {
+  walk: '<i class="pic pic-orb"></i><i class="pic pic-arrow"></i><i class="pic pic-plate"></i>',
+  call: '<i class="pic pic-orb"></i><i class="pic pic-arrow"></i><i class="pic pic-press">ECHO</i>',
+  hold: '<i class="pic pic-echo"></i><i class="pic pic-arrow"></i><i class="pic pic-plate on"></i><i class="pic pic-door open"></i>',
+  run: '<i class="pic pic-orb"></i><i class="pic pic-arrow"></i><i class="pic pic-door open"></i><i class="pic pic-arrow"></i><i class="pic pic-portal"></i>',
+};
+
 /**
  * HUD — in-game overlay: stage number, score, Resonance combo badge, echo pips
  * and recorder meter, Resonance energy bar, pause button, context hint line and
@@ -55,6 +63,7 @@ export class HUD {
       <aside class="hud-tutorial" data-bind="tutorial" aria-live="polite" hidden>
         <div class="tut-head"><span class="tut-kicker" data-bind="tut-kicker">HOW TO ECHO</span><span class="tut-count" data-bind="tut-count">1 / 4</span></div>
         <p class="tut-text" data-bind="tut-text"></p>
+        <div class="tut-pic" data-bind="tut-pic" aria-hidden="true"></div>
         <div class="tut-dots" data-bind="tut-dots"></div>
       </aside>
       <div class="hud-hint" data-bind="hint" aria-live="polite"></div>
@@ -146,6 +155,7 @@ export class HUD {
     this.refs['tut-kicker'].textContent = this.tutorial ? this.tutorial.title || 'HOW TO ECHO' : 'HOW TO ECHO';
     this.refs.tutorial.hidden = !this.tutorial;
     this.refs.tutorial.classList.remove('is-pulse', 'is-done');
+    this._tutDoneEmitted = false;
     if (this.tutorial) this._renderTutorial(false);
     if (this.game && this.game.touch) this.game.touch.setHint('echo', false);
     this.el.classList.remove('tut-finished', 'tut-call-echo');
@@ -199,6 +209,7 @@ export class HUD {
     const step = steps[i];
     this.refs['tut-count'].textContent = `${i + 1} / ${steps.length}`;
     this.refs['tut-text'].textContent = step.text;
+    this.refs['tut-pic'].innerHTML = PICTO[step.icon] || '';
     let dots = '';
     for (let d = 0; d < steps.length; d++) {
       dots += `<i class="tut-dot${d < this.tutStep ? ' done' : ''}${d === i && !pulse ? ' now' : ''}"></i>`;
@@ -216,9 +227,7 @@ export class HUD {
     if (!tut) return;
     if (this.tutStep >= tut.steps.length) {
       // All steps done: fade the card out and drop the button highlight.
-      this.el.classList.add('tut-finished');
-      if (game.touch) game.touch.setHint('echo', false);
-      this.refs.tutorial.classList.add('is-done');
+      this._finishTutorial(game);
       return;
     }
     let advanced = false;
@@ -230,10 +239,9 @@ export class HUD {
     if (advanced) this._renderTutorial(true);
     if (this.tutStep >= tut.steps.length) {
       this.refs['tut-count'].textContent = `${tut.steps.length} / ${tut.steps.length}`;
+      this.refs['tut-pic'].innerHTML = '<i class="pic pic-orb"></i><i class="pic pic-arrow"></i><i class="pic pic-portal"></i>';
       this.refs['tut-text'].textContent = tut.done || 'Done. The echo held the plate for you.';
-      this.el.classList.add('tut-finished');
-      this.refs.tutorial.classList.add('is-done');
-      if (game.touch) game.touch.setHint('echo', false);
+      this._finishTutorial(game);
       return;
     }
     // Highlight the ECHO control while the player is waiting to press it.
@@ -241,6 +249,17 @@ export class HUD {
     const wantEcho = cur.check === 'echoOnPlate' && game.echoes.count === 0;
     if (game.touch) game.touch.setHint('echo', wantEcho);
     this.el.classList.toggle('tut-call-echo', wantEcho);
+  }
+
+  /** Fade the tutorial card out once and tell the audio layer (one soft chime). */
+  _finishTutorial(game) {
+    this.el.classList.add('tut-finished');
+    this.refs.tutorial.classList.add('is-done');
+    if (game.touch) game.touch.setHint('echo', false);
+    if (!this._tutDoneEmitted) {
+      this._tutDoneEmitted = true;
+      this.bus.emit('tutorial:done');
+    }
   }
 
   hide() {
