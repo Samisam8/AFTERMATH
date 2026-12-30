@@ -14,7 +14,7 @@
  * playing) so the page never scrolls or zooms during play.
  *
  * Touch mode is enabled automatically for touch devices (or forced with
- * ?touch=1 in the URL, used for QA). Buttons are 54-96 px, sit inside the
+ * ?touch=1 in the URL, used for QA). Buttons are 60-96 px, sit inside the
  * safe-area insets and never overlap.
  */
 const ACTIONS = ['left', 'right', 'jump', 'echo', 'resonance'];
