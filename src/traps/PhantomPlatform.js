@@ -12,12 +12,22 @@ import { roundedRectGeometry, roundedRectLineGeometry, clamp, hexColor, COLORS }
  *  - 'periodic' (default): solid for `solid` seconds, then intangible for
  *    `ghost` seconds, repeating. The last part of each solid phase is a fast
  *    blink "warning" state.
- *  - 'stand': stays solid until the player stands on it, then flickers for
- *    `delay` seconds and turns intangible for `ghost` seconds before returning.
+ *  - 'stand' (alias 'contact'): stays solid until the player stands on it,
+ *    then flickers for `delay` seconds and turns intangible for `ghost`
+ *    seconds before returning.
+ *  - 'proximity': stays solid until the player comes within `range` units
+ *    (default 3.0) of its edge, flickers for `delay` seconds, turns intangible
+ *    for `ghost` seconds, returns solid, and can fire again after `rearm`
+ *    seconds (default 1.0) while the player is still close, or at once after
+ *    the player leaves the range.
  *
  * In every non-solid state the physics body is disabled, so the player falls
  * through. A platform never returns while the player overlaps it. `dormant`
  * platforms ignore their rule until the troll director calls arm().
+ *
+ * After its first warning the platform is `discovered`: a dashed tick pattern
+ * stays visible on it even while it is solid, so the player can read it as a
+ * phantom platform on later visits and retries.
  */
 export class PhantomPlatform {
   constructor(def, ctx) {
@@ -31,7 +41,12 @@ export class PhantomPlatform {
     this.topY = def.top;
     this.cx = def.x + def.w / 2;
     this.cy = def.top - this.h / 2;
-    this.mode = def.mode === 'stand' ? 'stand' : 'periodic';
+    this.mode = def.mode === 'stand' || def.mode === 'contact' ? 'stand' : def.mode === 'proximity' ? 'proximity' : 'periodic';
+    this.triggerRange = def.range ?? 3.0;
+    this.rearmTime = def.rearm ?? 1.0;
+    this.rearmT = 0;
+    this.proxArmed = true;
+    this.discovered = false;
 
     this.defSolid = def.solid ?? 1.6;
     this.defGhost = def.ghost ?? 1.3;
@@ -52,6 +67,7 @@ export class PhantomPlatform {
     this.state = 'solid'; // solid | warn | ghost
     this.timer = 0;
     this.hint = 0;
+    this.warnDelay = this.defDelay;
     this._build(ctx);
   }
 
@@ -89,13 +105,18 @@ export class PhantomPlatform {
     ctx.parent.add(this.group);
   }
 
-  _setState(next) {
+  _setState(next, warnDelay = this.delay) {
     if (this.state === next) return;
     const prev = this.state;
     this.state = next;
     this.body.solid = next !== 'ghost';
     const c = this.ctx;
-    if (next === 'ghost') {
+    if (next === 'warn') {
+      this.discovered = true;
+      this.warnDelay = warnDelay;
+      c.bus.emit('trap:warning', { trap: 'phantomPlatform', id: this.id, x: this.cx, y: this.topY, delay: warnDelay, mode: this.mode });
+    } else if (next === 'ghost') {
+      this.discovered = true;
       c.bus.emit('trap:triggered', { trap: 'phantomPlatform', id: this.id, x: this.cx, y: this.topY });
       c.effects.ring(this.cx, this.topY, COLORS.purple, { r0: this.w * 0.25, r1: this.w * 0.85, dur: 0.45, width: 0.14, opacity: 0.7 });
       c.particles.burst(this.cx, this.topY, 12, COLORS.purple, 2.6, 0.45, { up: 0.6 });
@@ -137,15 +158,14 @@ export class PhantomPlatform {
         const u = (((this.cycleT + this.phase0 * cycle) % cycle) + cycle) % cycle;
         const warn = Math.min(0.42, this.solidDur * 0.38);
         if (u < this.solidDur - warn) this._setState('solid');
-        else if (u < this.solidDur) this._setState('warn');
+        else if (u < this.solidDur) this._setState('warn', this.solidDur - u);
         else this._setState('ghost');
       }
-    } else {
+    } else if (this.mode === 'stand') {
       if (this.state === 'solid') {
         if (this.armed && p.alive && p.body.ground === this.body) {
-          this._setState('warn');
           this.timer = this.delay;
-          ctx.bus.emit('trap:warning', { trap: 'phantomPlatform', id: this.id, x: this.cx, y: this.topY, delay: this.delay });
+          this._setState('warn', this.delay);
         }
       } else if (this.state === 'warn') {
         this.timer -= dt;
@@ -161,9 +181,51 @@ export class PhantomPlatform {
           else this.timer = 0.12;
         }
       }
+    } else {
+      // proximity: triggered by the player coming close, then a warn + ghost cycle.
+      const near = this.armed && p.alive && this._near(this.triggerRange);
+      if (this.state === 'solid') {
+        if (!near) {
+          this.proxArmed = true;
+          this.rearmT = this.rearmTime;
+        } else if (this.proxArmed) {
+          this.proxArmed = false;
+          this.timer = this.delay;
+          this._setState('warn', this.delay);
+        } else if (this.rearmT > 0) {
+          this.rearmT -= dt;
+          if (this.rearmT <= 0) this.proxArmed = true;
+        }
+      } else if (this.state === 'warn') {
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          this._setState('ghost');
+          this.timer = this.ghostDur;
+        }
+      } else if (this.state === 'ghost') {
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          const blocked = p.alive && aabbOverlap(p.body.x, p.body.y, p.body.hw, p.body.hh, this.body.x, this.body.y, this.body.hw, this.body.hh);
+          if (!blocked) {
+            this._setState('solid');
+            this.rearmT = this.rearmTime;
+          } else {
+            this.timer = 0.12;
+          }
+        }
+      }
     }
 
     this._updateVisual(time);
+  }
+
+  /** Is the player close enough (horizontally to the platform edge, and at a similar height)? */
+  _near(range) {
+    const p = this.ctx.player;
+    const b = p.body;
+    const dx = Math.abs(b.x - this.cx) - this.w / 2;
+    const dy = Math.abs(b.y - this.cy) - this.h / 2;
+    return dx <= range && dy <= 4.5;
   }
 
   _updateVisual(time) {
@@ -191,8 +253,13 @@ export class PhantomPlatform {
       stripOp = 0;
       ghostOp = 0.28 + 0.1 * Math.sin(time * 6 + this.cx);
       oy = 0.05 * Math.sin(time * 4 + this.cx);
+    } else if (this.discovered) {
+      // Once discovered, dashed phantom ticks stay on the platform as a memory aid.
+      ghostOp = 0.11 + 0.05 * Math.sin(time * 2.5 + this.cx);
+      stripOp += 0.12;
     }
     if (this.hint > 0) stripOp += 0.5 * this.hint;
+    this.ghostTicks.visible = ghostOp > 0.004;
 
     this.fillMat.opacity = fillOp;
     this.fillMat.color.copy(fill);
@@ -211,6 +278,9 @@ export class PhantomPlatform {
     this.cycleT = 0;
     this.armed = !this.defDormant;
     this.hint = 0;
+    this.rearmT = this.rearmTime;
+    this.proxArmed = true;
+    // `discovered` is kept across respawns of the same stage run on purpose.
     this.state = 'solid';
     this.timer = 0;
     this.body.solid = true;
