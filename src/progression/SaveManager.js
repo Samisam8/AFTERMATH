@@ -4,7 +4,7 @@
  * Saved data (version 1):
  * {
  *   version: 1,
- *   unlocked: 1..5,                                   // highest unlocked stage index
+ *   unlocked: 1..10,                                  // highest unlocked stage index
  *   completed: { "01": true, ... },
  *   stages: { "01": { completed, bestScore, bestTime, stars, deaths, maxCombo }, ... },
  *   settings: { sfx: true, master: 0.8, screenShake: true, particles: true },
@@ -18,7 +18,7 @@
  */
 export const SAVE_KEY = 'aftermath.save.v1';
 export const SAVE_VERSION = 1;
-export const TOTAL_STAGES = 5;
+export const TOTAL_STAGES = 10;
 
 function defaults() {
   return {

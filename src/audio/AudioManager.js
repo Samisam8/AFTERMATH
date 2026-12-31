@@ -211,14 +211,43 @@ export class AudioManager {
     this._tone({ freq: 150, to: 110, type: 'square', dur: 0.16, gain: 0.06, delay: 0.1 });
   }
 
-  trapWarning() {
-    this._tone({ freq: 760, type: 'square', dur: 0.07, gain: 0.07 });
-    this._tone({ freq: 760, type: 'square', dur: 0.07, gain: 0.07, delay: 0.12 });
+  /** Warning before a trap can hurt the player. Each trap type has its own voice. */
+  trapWarning(type) {
+    if (type === 'fakeFloor') {
+      // Dry crack + falling creak: a floor starting to give way.
+      this._noiseHit({ dur: 0.09, gain: 0.11, freq: 1800, to: 500, q: 0.8 });
+      this._tone({ freq: 150, to: 90, type: 'square', dur: 0.09, gain: 0.05 });
+      this._noiseHit({ dur: 0.08, gain: 0.08, freq: 1400, to: 400, q: 0.9, delay: 0.14 });
+      this._tone({ freq: 140, to: 80, type: 'square', dur: 0.08, gain: 0.04, delay: 0.14 });
+    } else if (type === 'movingWall') {
+      // Low servo rumble: a heavy slab is about to move.
+      this._tone({ freq: 110, to: 160, type: 'sawtooth', dur: 0.3, gain: 0.09 });
+      this._tone({ freq: 160, to: 110, type: 'sawtooth', dur: 0.3, gain: 0.08, delay: 0.22 });
+      this._noiseHit({ dur: 0.4, gain: 0.05, freq: 240, q: 0.6, type: 'lowpass' });
+    } else if (type === 'phantomPlatform') {
+      // Airy shimmer that falls away: something solid is about to fade.
+      this._tone({ freq: 880, to: 520, type: 'sine', dur: 0.22, gain: 0.09 });
+      this._tone({ freq: 660, to: 390, type: 'sine', dur: 0.26, gain: 0.07, delay: 0.1 });
+      this._noiseHit({ dur: 0.28, gain: 0.045, freq: 3200, to: 900, q: 1.2 });
+    } else {
+      this._tone({ freq: 760, type: 'square', dur: 0.07, gain: 0.07 });
+      this._tone({ freq: 760, type: 'square', dur: 0.07, gain: 0.07, delay: 0.12 });
+    }
   }
 
-  trapTriggered() {
-    this._noiseHit({ dur: 0.42, gain: 0.18, freq: 2600, to: 160, q: 0.7, type: 'lowpass' });
-    this._tone({ freq: 300, to: 70, type: 'sawtooth', dur: 0.38, gain: 0.1 });
+  /** The trap has fired. Distinct weight for each type. */
+  trapTriggered(type) {
+    if (type === 'movingWall') {
+      this._noiseHit({ dur: 0.3, gain: 0.2, freq: 900, to: 90, q: 0.6, type: 'lowpass' });
+      this._tone({ freq: 120, to: 55, type: 'square', dur: 0.3, gain: 0.12 });
+    } else if (type === 'phantomPlatform') {
+      this._noiseHit({ dur: 0.36, gain: 0.1, freq: 2800, to: 500, q: 1.1 });
+      this._tone({ freq: 620, to: 240, type: 'sine', dur: 0.3, gain: 0.07 });
+    } else {
+      // fakeFloor (and default): heavy crumble.
+      this._noiseHit({ dur: 0.42, gain: 0.18, freq: 2600, to: 160, q: 0.7, type: 'lowpass' });
+      this._tone({ freq: 300, to: 70, type: 'sawtooth', dur: 0.38, gain: 0.1 });
+    }
   }
 
   trapArmed() {
@@ -300,9 +329,10 @@ export class AudioManager {
     });
     b.on('resonance:activated', () => this.resonanceActivated());
     b.on('resonance:denied', () => this.resonanceDenied());
-    b.on('trap:warning', () => this.trapWarning());
-    b.on('trap:triggered', () => this.trapTriggered());
+    b.on('trap:warning', (e) => this.trapWarning(e && e.trap));
+    b.on('trap:triggered', (e) => this.trapTriggered(e && e.trap));
     b.on('trap:armed', () => this.trapArmed());
+    b.on('trap:discovered', () => this.echoBlip());
     b.on('gravity:warning', () => this.gravityWarning());
     b.on('gravity:changed', (e) => this.gravityFlip(e.sign < 0));
     b.on('stage:completed', () => this.stageComplete());
