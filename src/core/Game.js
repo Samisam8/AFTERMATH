@@ -107,6 +107,7 @@ export class Game {
     this.trapAccess = {
       get: (id) => (this.level.traps ? this.level.traps.get(id) : null),
       arm: (id) => (this.level.traps ? this.level.traps.arm(id) : false),
+      list: () => (this.level.traps ? this.level.traps.traps : EMPTY_NODES),
     };
     this.director = new TrollDirector({
       bus: this.bus,
@@ -167,8 +168,13 @@ export class Game {
     b.on('switch:changed', (e) => {
       if (e.active) this._shake(0.045, 0.12);
     });
-    b.on('trap:triggered', () => this._shake(0.24, 0.32));
+    b.on('trap:triggered', (e) => {
+      this._shake(e && (e.trap === 'fakeFloor' || e.trap === 'movingWall') ? 0.3 : 0.2, 0.34);
+    });
     b.on('trap:armed', () => this._shake(0.08, 0.2));
+    b.on('trap:warning', (e) => {
+      if (e && e.trap === 'movingWall') this.camera.punchZoom(0.008);
+    });
     b.on('gravity:warning', () => this.camera.punchZoom(0.01));
     b.on('gravity:changed', (e) => {
       this._shake(0.32, 0.42);
@@ -210,6 +216,9 @@ export class Game {
     const coarse =
       (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0;
     this.touch.setEnabled(touchParam === '1' || (touchParam !== '0' && coarse));
+    // Testing / tutorial switch: ?director=0 turns the troll director off for every stage.
+    const directorParam = params.get('director');
+    if (directorParam === '0' || directorParam === 'off') this.director.setDisabled(true);
 
     // Landscape layout: native in landscape, rotated virtual landscape in portrait.
     // It also listens for resize / orientation changes and resizes the scene.
