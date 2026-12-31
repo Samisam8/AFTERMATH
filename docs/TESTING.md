@@ -1,317 +1,137 @@
-# AFTERMATH – THE WORLD BETRAYS YOU · Testing (Prototypes 0.1–0.3)
+# AFTERMATH – THE WORLD BETRAYS YOU · Testing (Prototype 0.4 — BETRAYAL EXPANSION)
 
-This file lists only tests that were really run, with their real results. Nothing in it is planned or assumed.
+This file lists only tests that were really run, with their real results. Nothing in it is planned or assumed. The current release is v0.4; its test record is Part 5 below. The test records of earlier prototypes stay as history:
 
-## 1. Environment
+- [`docs/TESTING-v03.md`](TESTING-v03.md) — Prototype 0.3 (virtual landscape, finished echo): sections 17–23.
+- [`docs/TESTING-v02.md`](TESTING-v02.md) — Prototype 0.2 (landscape-only gate, echo clarity, mobile controls): sections 10–16. Its portrait gate and pause are superseded by 0.3.
+- [`docs/TESTING-v01.md`](TESTING-v01.md) — Prototype 0.1 (first five stages): sections 1–9. Its portrait checks and touch sizes are superseded.
 
-- Node v24.22.1, npm 11.19.1, Linux x86_64 (cloud sandbox).
-- Browser: Chromium "headless shell" 161.0.8219.4 driven by `playwright-core` 1.66.1.
-- WebGL: software rendering (ANGLE + SwiftShader), because the sandbox has no GPU. Frame rates reported here are therefore **not** representative of real hardware.
-- Game served two ways: the Vite dev server (`npm run dev`) and the production build through `vite preview` (`npm run build`, port 4173). The final results below are from the **production build**.
-- Fonts in the sandbox were provided by an extracted Debian sysroot; this only affected the test machine, not the project.
-
-## 2. Production build
-
-`npm run build` (Vite 8.4.6):
-
-```
-✓ 65 modules transformed.
-dist/index.html                   1.12 kB │ gzip:   0.56 kB
-dist/assets/index-DEkxXUf6.css   25.60 kB │ gzip:   6.34 kB
-dist/assets/index-CdYS-6Qh.js   709.24 kB │ gzip: 180.39 kB
-✓ built in 317ms
-```
-
-Exit code 0. `vite preview` answered HTTP 200 for `/`.
-
-## 3. Automated full playthrough (production build)
-
-Script: a Playwright bot that drives the game **only** through `InputManager.setVirtual()` (the same entry point as the touch buttons) and real DOM clicks on the game's own buttons. It starts at the main menu, presses PLAY, clears stage 01, clicks NEXT STAGE, and so on to the end of stage 05. Jumps are issued inside the page on a `requestAnimationFrame` tick so timing does not depend on the test round trip. Viewport 640 × 360 to keep the software renderer fast (25–52 fps).
-
-Result: **all five stages cleared, zero deaths, three stars each, console clean.**
-
-| Stage | Score | Time | Deaths | Stars | Best combo | Unlocked after | In save |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 01 AWAKENING | 700 | 7.97 s | 0 | 3 | – | 2 | 2 |
-| 02 FIRST BETRAYAL | 700 | 7.96 s | 0 | 3 | – | 3 | 3 |
-| 03 THE ECHO | 950 | 5.73 s | 0 | 3 | 2 / x2 DOUBLE | 4 | 4 |
-| 04 FALSE PATH | 700 | 13.32 s | 0 | 3 | – | 5 | 5 |
-| 05 RESONANCE | 20775 | 21.12 s | 0 | 3 | 7 / x8 ULTRA | 5 | 5 |
-
-Notes from the run log:
-
-- Stage 03: the player ran to the door and was **blocked** at x = 24.2 while the echo was still on its way; the door opened only when the echo reached the plate, then the player walked through to the portal.
-- Stage 04: waited at x = 14.97 for the moving wall, crossed when its bottom was above 1.3; passed the two phantom platforms on their rhythm; the dormant fake floor stayed disarmed (`armed: false`) while the bot ran across it without jumping; waited for the second wall.
-- Stage 05: pillar 1 charged (+25), pillar 2 charged (+25 plus the sequence step, energy 50), echo 1 held plate s1, echo 2 held plate s2, gate d1 opened with combo 3, pillars 3 and 4 kept energy at 100; gravity flipped at x = 54.8, the player was carried to the ceiling, stopped at the signal gate, gravity returned and the player landed at x = 62.16; one pulse lit n1, n2 and the sealed n3; gate d2 opened; portal reached.
-- In an earlier run of the same script (dev server, lower frame rate) stage 05 ended with best combo 4 / MEGA x5 and score 2750, because the switch-group step fell outside the 4 s combo window. Both outcomes are valid; the combo is timing dependent by design.
-
-## 4. Automated flow tests (production build): 50 / 50 passed
-
-Script: separate browser contexts per section, real keyboard events (`page.keyboard`) and real mouse events on the touch buttons.
-
-| ID | Test | Result |
-| --- | --- | --- |
-| A1 | `?stage=1` starts stage 01 directly at x = 2.2 | PASS |
-| A2 | `D` key moves the player right (x 2.2 → 6.07 in 0.7 s at ~11 fps) | PASS |
-| A3 | `Space` makes the player leave the ground (y 0.42 → 2.18) | PASS |
-| A4 | Web Audio context is created after a key gesture and is `running` | PASS |
-| A5 | `Esc` pauses: pause overlay shown, timer frozen for 0.45 s | PASS |
-| A6 | `Esc` again resumes | PASS |
-| A7 | Pause → RESTART STAGE resets position and timer | PASS |
-| A8 | Pause → MAIN MENU returns to the menu | PASS |
-| A9 | No console errors in section A | PASS |
-| B1 | FakeFloor (f1) warns, collapses and kills the player; death screen shows "The floor gave way beneath you." | PASS |
-| B2 | `R` retries after death (back at start, deaths counter kept) | PASS |
-| B3 | RETRY button on the death screen works (second fake floor, deaths = 2) | PASS |
-| B4 | Troll Director fires `mercy-fake` after two fake-floor failures; f1 delay 0.75 → 1.0 s | PASS |
-| B5 | No console errors in section B | PASS |
-| C1 | Echo limit: 1, 2, 3 echoes; a 4th evicts the oldest (ids 1,2,3 → 2,3,4) | PASS |
-| C2 | No console errors in section C | PASS |
-| D1 | Three in-place jumps on G2 in stage 04 make the Director fire `arm-floor` and arm f1 | PASS |
-| D2 | No console errors in section D | PASS |
-| E1 | `?menu=settings` opens the settings view with SOUND, VOLUME, SCREEN SHAKE, PARTICLES | PASS |
-| E2 | Toggling SOUND and PARTICLES and moving VOLUME to 0.45 is applied and written to `aftermath.save.v1` | PASS |
-| E3 | Settings survive a page reload; audio reports `sfxOn: false` | PASS |
-| E4 | Reaching the portal shows the results screen | PASS |
-| E5 | Unlocked stage 02 persists after reload; PLAY shows "STAGE 02 / FIRST BETRAYAL" | PASS |
-| E6 | Levels view: stage 01 cleared with best score, 02 open, 03–05 locked | PASS |
-| E7 | Clicking a locked stage card does nothing | PASS |
-| E8 | Clicking an unlocked stage card starts that stage | PASS |
-| E9 | No console errors in section E | PASS |
-| F1 | With `localStorage` replaced by a throwing getter the game boots, `save.available` is false, and the settings note says storage is unavailable | PASS |
-| F2 | The game still plays and settings still change with storage disabled | PASS |
-| F3 | No console errors in section F | PASS |
-| G1 | `?touch=1` adds `touch-mode` and creates 5 touch buttons during play | PASS |
-| G2 | Touch controls are visible while playing (display not none, opacity 1) | PASS |
-| G3 | Touch targets: left 66 px, right 66 px, echo 62 px, reso 56 px, jump 80 px | PASS |
-| G4 | Holding the touch RIGHT button with the mouse moves the player (x 2.2 → 6.38) | PASS |
-| G5 | Touch JUMP makes the player jump (y 0.42 → 2.52) | PASS |
-| G6 | Touch ECHO creates an echo on stage 03 | PASS |
-| G7 | No console errors in section G | PASS |
-| H1 | Menu fits 1280×720, 844×390, 390×844 and 1024×768 with no scroll and PLAY visible (4 checks) | PASS ×4 |
-| H2 | Stage 01 HUD fits each of the four viewports: no scroll, every chip and the pause button on screen (4 checks) | PASS ×4 |
-| H3 | No console errors at each of the four viewports (4 checks) | PASS ×4 |
-| H4 | Portrait phone 390×844 with `?touch=1`: playing, touch controls shown, rotate hint visible, no horizontal scroll | PASS |
-
-## 5. Screenshots reviewed by eye
-
-Screenshots were taken by the test scripts and looked at:
-
-- Main menu 1280×720 and 844×390; level select with progress; death screen; results screen (stage 05); settings (not reviewed by eye).
-- In play: stage 01 at the start (1280×720), stage 03 echo creation and gate open, stage 04 before the phantom platforms, stage 05 chain reaction with door open, touch controls in landscape 844×390 and in portrait 390×844.
-- Visual problems found this way and fixed: the HUD bar overflowed to the right in portrait (now wraps into two rows) and overflowed between 981 px and ~1040 px wide (the stage name and timer now drop below 1100 px instead of 980 px). The rotate hint moved below the two HUD rows.
-
-## 6. Bugs found by these tests and fixed
-
-| # | Symptom | Cause | Fix |
-| --- | --- | --- | --- |
-| 1 | Loading any stage failed with "Cannot read properties of undefined (reading 'get')" | `LevelManager` never put its `MaterialCache` into the context that `Platform` reads | `ctx.materials = this.materials` on load, cleared on unload |
-| 2 | Running onto a fake floor snapped the player to its left face and dropped them | Float rounding made "standing on top" look like a vertical overlap in the horizontal sweep | Skin width (0.002) on the wall and ceiling overlap tests in `Physics2D` |
-| 3 | Stage 03 could be finished without an echo: the player ran past the closed door | Level geometry: the door was too close to the plate and the grace timer too long. The gate slab was also built below the floor because `top` was read as the slab top | Door moved to x 24.6, `stayOpen` 0.15 s; `Gate` now treats `top` as the floor level and spans `[top, top + h]` |
-| 4 | Gravity trap never fired | Its zone was built as `[top - h, top]`, i.e. under the floor | `GravityTrap` zone spans `[top, top + h]` (floor level convention) |
-| 5 | Receiver pulses spent energy but lit nothing | `ResonanceManager._onNodeSignal` never set `node.active` (`node.signal()` was never called) | `_onNodeSignal` calls `node.signal()` first |
-| 6 | Director `armTrap` threw "this.traps.arm is not a function" every step | The trap accessor given to the Director only had `get` | Added `arm` |
-| 7 | Mercy events based on trap failures could never fire | `resetAttempt()` cleared the failure counters on every respawn | Deaths and trap failures now carry over between attempts of one stage run; they reset on a new run |
-| 8 | Stage 01 tutorial jumps were too strict (a 2.0-unit ledge needed a jump from a 0.16-unit window) | Level geometry did not match the jump envelope | Stage 01 redesigned: wider soft one-way platforms, gaps and heights re-checked against the envelope; hint text updated |
-| 9 | Stage 04 lost the player after the first phantom platform | Level geometry did not match the jump envelope | Stage 04 layout retuned (pp1 spans from the G1 edge, pp2 wider and solid for 2.4 s, G2/G3/f1/mw2 repositioned) |
-| 10 | Stage 05: the player could be carried past the end of the ceiling | Ceiling ended at 67 | Ceiling now spans 50.5–62.5 and the signal gate (top 6.2) closes the gap, so an upside-down player stops at the gate and falls onto G3 |
-| 11 | HUD cut off in portrait; portrait touch layout | Fixed-width HUD row | HUD wraps to two rows at ≤ 640 px; rotate hint moved down |
-| 12 | HUD overflowed on 1024×768 | Breakpoint that hides stage name and timer was 980 px | Breakpoint raised to 1100 px |
-
-## 7. Not tested (honest gaps)
-
-- **Real hardware.** No test on a physical phone, tablet, GPU machine, Safari, Firefox or Edge. Only Chromium with software WebGL was available.
-- **Sound by ear.** The audio tests confirm that the `AudioContext` is created after a gesture and runs, and that the sound toggle reaches the audio manager. Nobody listened to the sounds.
-- **Human play feel.** All completions were done by a scripted bot. No person played the stages. Stage lengths (the brief targets 30–90 s) were estimated from a first-time route, not measured with real players; the bot's times are much shorter than a human's.
-- **Long sessions / memory growth.** No soak test. Draw calls were measured once per stage at the start (19–26) and on the menu (5).
-- **Screen readers and keyboard-only menu navigation.** Buttons are real `<button>` elements with labels and focus is moved to the primary button of overlays, but no screen-reader test was run.
-- **Director events not covered by a test:** `reveal-hidden`, `hint-rhythm`, `echo-hint`, `jump-hint`, `mercy-wall`, `mercy-phantom`, `hint-wall`, `energy-mercy`, `gravity-hint`. They use the same condition and fire code as the events that were tested (`mercy-fake`, `arm-floor`), but they were not each triggered in a test. The `revealRoute` and `activatePlatform` actions are implemented and were not exercised by a test (no stage data uses `activatePlatform`).
-- **Echo–echo intersection Resonance trigger** (+8 energy, small pulse) is implemented and was not triggered in a test, because no tested route made two echoes touch within 0.75 units.
-- **Frame-rate independence** was reasoned from the fixed-timestep design and observed indirectly (the same script passed at ~52 fps and at ~25 fps), not measured with a dedicated jitter test.
-
-## 8. GitHub Pages deployment (checked)
-
-- Workflow `Deploy to GitHub Pages` (`.github/workflows/deploy.yml`) runs on every push to `main`. An early run failed only because `src/player/` and `src/physics/` were pushed after the files that import them. After those files were pushed, runs 24–26 all finished with conclusion `success`.
-- `https://samisam8.github.io/AFTERMATH/` answered HTTP 200. Its HTML loads `assets/index-CdYS-6Qh.js` (709,248 bytes) and `assets/index-DEkxXUf6.css` (25,600 bytes), the same file names and sizes as the local production build that the tests in sections 3–4 ran against.
-- The live URL was opened in a Chromium browser tab. The page loaded with no console errors (only WebGL performance warnings from software rendering), the main menu was active, the canvas was drawn (5 draw calls), and a click on PLAY started stage 01 in state `playing` with the HUD visible and the player at x = 2.2, y = 0.42. A screenshot of that state was reviewed. The full five-stage run and the 50 flow checks were run against the identical local build, not against the live URL.
-
-## 9. How to repeat the tests
-
-The QA scripts are not part of the repository (the `qa/` folder is git-ignored because it hard-codes a local Playwright path). To repeat them:
-
-1. `npm run build && npm run preview` (or `npm run dev`).
-2. Have `playwright-core` and a Chromium build available, and point the scripts at the server URL.
-3. Manual checks that mirror the scripted ones:
-   - `/?touch=0` → PLAY → clear stage 01.
-   - `/?stage=3` → stand on the plate, press `E`, run right, confirm the door is closed until the echo arrives.
-   - `/?stage=4` → jump three times in place on the second solid floor and watch the fake floor drop appear.
-   - `/?stage=2` → stand still on the orange-strip floor twice: the third attempt has a longer warning.
-   - `/?touch=1` in a phone-sized viewport → use the on-screen buttons.
-   - `/?menu=settings` → change options, reload, confirm they persist.
+Environment for the v0.4 runs: Headless Chromium ("headless shell" 161.0.8219.4) driven by `playwright-core` 1.49.0, software WebGL (ANGLE + SwiftShader, no GPU in the sandbox), Node v24, production build served by `vite preview` on `127.0.0.1:4173`. The QA scripts (`qa/v04.mjs`, `qa/v04play.mjs`, `qa/play.mjs`, `qa/v03.mjs`, `qa/live.mjs`) are local and git-ignored. Frame rates in this sandbox are not representative of real hardware.
 
 ---
 
-# Prototype 0.2 — tests performed (landscape-only, clear echo, mobile controls)
+# PART 5 — v0.4 BETRAYAL EXPANSION tests
 
-Everything here was run on the v0.2 code. The v0.1 sections above stay as history; the old portrait checks (H4, portrait HUD wrap) are superseded by section 18.
+All of this ran on the v0.4 production build (`npm run build`, served by `vite preview` on `127.0.0.1:4173`) in headless Chromium with software WebGL, under the same environment as Part 4 (Chromium headless shell, system libraries extracted into `/tmp/sysroot`, `LD_LIBRARY_PATH` / `FONTCONFIG_FILE` / `PLAYWRIGHT_BROWSERS_PATH` set). The QA scripts are local and git-ignored (`qa/`). No game file was changed after the runs below except documentation; the only game tuning change during QA was the stage 08 proximity platform (see §28).
 
-## 10. Environment and build (v0.2)
+## 24. Trap, Director and viewport suite — `qa/v04.mjs` (76 / 76 passed, console clean)
 
-- Node v24.22.1, npm 11.19.1, Ubuntu 24.04 cloud sandbox. Chromium "headless shell" 161.0.8219.4 + `playwright-core` 1.66.1, software WebGL (ANGLE + SwiftShader). No GPU, no phone, no touchscreen. Chromium libraries and fonts were extracted from Ubuntu `.deb` files into `/tmp` on the test machine only; nothing was added to the project or repo.
-- Tests ran against the production build served by `npx vite preview --host 127.0.0.1 --port 4173` after `npm run build`.
-- `npm run build` (Vite 8.4.6): `66 modules transformed`, `index.html 1.12 kB`, `index-DRANzF9O.css 29.93 kB` (gzip 7.24), `index-Cy6XN53s.js 720.35 kB` (gzip 183.37), exit code 0. JS +11 kB and CSS +4.3 kB vs 0.1; no new dependencies (`three` runtime, `vite` dev only).
+Desktop page at 960 × 540 unless noted. Results on the final build `index-Ck2egDaQ.js`: **76 / 76 passed, console clean**.
 
-## 11. v0.2 QA script (production build): 60 / 60 passed
+History of that final run: the first run on the final build gave 74 / 76 — both failures were the 360 × 800 mobile case (`T20`): the stage hint was read before its fade-in and the rotation check after a fixed 500 ms sleep, which was not enough at that frame rate. The same checks passed at 390 × 844 (`T19`). The `mobileChecks` helper in `qa/v04.mjs` now polls for the hint (up to 5 s) and for the layout switch after each rotation (up to 4 s) instead of using fixed sleeps; the re-run passed 76 / 76 with no game code change. Only row 11 of §28 records this.
 
-Script `qa/v02.mjs` (git-ignored). Fresh browser contexts; real pointer (mouse) presses on the on-screen buttons at their bounding-box centres; real keyboard events; viewport resizes to simulate rotation; every section fails on any console error.
+**Collapsing floor (FakeFloor)**
+- T1: audio unlocks on a click (`audio.ready` true). Standing on f1 in stage 06: state `warning`, body still solid, `trap:warning { trap: 'fakeFloor', id: 'f1', delay: 1 }`. Collapse happens 1.0 s later on the game clock (`trap:triggered` timestamp minus `trap:warning` timestamp). Body is non-solid while collapsing. Standing on it at collapse kills with reason "The floor gave way beneath you." (`player:died { trap: 'fakeFloor' }`); the death screen shows the same line. RETRY respawns at x 2.2 and f1 is `solid` / solid again.
+- T2: stepped off onto G1 while f1 was warning: it collapsed, the player survived (0 deaths); f1 went `gone` then returned `solid` 2.83 s after the collapse (fall animation + 1.7 s respawn) and emitted one `trap:reset`.
+- T3: f3 (delay 0.65 s) collapsed 0.575 s after its warning event (measured on the game clock between the `trap:warning` and `trap:triggered` timestamps; f1.delay 1.0 and f3.delay 0.65 confirm different fuses).
 
-- **A — Desktop 1280×720:** `?stage=1&touch=0` starts playing with no overlay, touch UI off, HUD on, no tutorial; `D` moves (x 2.20 → 4.10); `Space` jumps (peak y 2.65); console clean. `?stage=3`: in-world recording ring on (`recGroup.visible`), HUD `.recording` and label REC; tutorial card at 1 / 4 with "Walk onto the glowing plate…"; console clean.
-- **B — Mobile landscape 844×390, `?touch=1`:** controls visible, playing, no overflow; all 5 buttons inside the viewport, no pair overlaps (left 68×68, right 68×68, RESO 56×56, ECHO 68×68, JUMP 88×88); every target ≥ 54 px; touch RIGHT moves (x 2.20 → 5.90), LEFT moves back (→ 2.32), JUMP leaves the ground (y 0.42 → peak 1.47); console clean.
-- **C/D — Portrait gate and rotation:** at 390×844 the full-screen rotate overlay is active, `body.orientation-locked`, no overflow; the game auto-pauses (`state = paused`, `_orientationPaused = true`, pause overlay shown) and freezes (runTime 0.467 after 0.5 s); HUD and touch controls are `visibility: hidden`; back at 844×390 the overlay hides, play resumes automatically and the timer runs again (0.858 → 1.275). A second portrait → landscape round trip pauses and resumes again. `?stage=3&touch=1` opened at 390×844 waits paused behind the overlay and starts automatically when turned to landscape (tutorial + controls visible). Console clean in all these flows.
-- **E/F/G — Echo clarity on stage 03 (touch):** at start recording on, tutorial 1 / 4; on the plate the player presses it, tutorial advances to 2 / 4 "Press ECHO (E)…", `.touch-echo.is-hint` and `.hud.tut-call-echo` are on; tapping ECHO creates Echo 1, restarts the recording, emits `echo:created`; the echo mesh carries a play-triangle `ShapeGeometry` and a time bar; stepping off the plate releases it (player x 14.60, switch off); the echo replays the walk and holds the plate (`switch.active && byEcho`, `echo.holding`, echo x 17.74, `echoIndex 0`); on arrival `echo:interact {kind:'switch', echoIndex:0}`, echo `flash` 0.79 and toast "ECHO 1 HOLDS THE PLATE"; gate d1 opens; tutorial advances to 4 / 4 "Run through the door…".
-- **H — Level transition:** running through the echo-held door reaches the portal → results screen "THE ECHO" with NEXT STAGE → stage 04 starts cleanly (touch controls on, tutorial card hidden).
-- **E5/I — Touch RESO, pause, restart, levels:** RESO spends 50 energy and fires one player pulse (60 → 10). Touch pause button pauses, shows the pause menu, freezes the timer and hides the touch controls; RESUME returns to play; Pause → RESTART STAGE resets timer and position (t 0.17, x 2.20); Pause → LEVELS opens the level select (stage 04 unlocked); tapping an unlocked level card starts it. Console clean.
-- **J — Desktop stage 04 1280×720:** `Escape` pauses and resumes; echo limit holds with 3 live echoes, the 4th evicts the oldest (ids 2,3,4; colours 0,1,2); console clean.
-- **K — Layout matrix** 844×390, 667×375, 568×320 (touch) and 1280×720, 1024×768 (desktop): no overflow X/Y; HUD chips, tutorial, hint and pause button inside the viewport; on touch sizes controls visible, no overlap between buttons or with HUD / tutorial / hint, all targets ≥ 54 px (minimum 54 at 568×320); console clean. Menu 844×390: PLAY visible, no overflow, overlay hidden, logo reads PROTOTYPE 0.2.
+**Betrayal wall (MovingWall)**
+- T4: teleported into mw1's path on G1 (x 19.15, stage 07) and watched for 6.5 s: the patrol wall lifted the player onto its top (max y 7.02), never crushed, 0 deaths, state `playing`. The player rides the wall and is still alive at the end.
+- T5: teleported to x 30 on G2 (trigger line 29.5): both one-shot walls enter `telegraph` within one step and `trap:warning { trap: 'movingWall', id: 'mw2', telegraph: true, delay: 0.5 }` fires. mw2 stays parked (s 0, y −2.5) during the telegraph; after it, mw2 rises to `hold` with bottom 0.00 / top 5.00 and stays (permanent blocker). `trap:armed` fired for both mw2 and mw3. Sampled in-page every 8 ms, mw3 goes `telegraph > active > hold > returning > done`, ends parked (s 0, top 0), inactive. No death during the sequence.
+- T6: falling out of the stage kills with `trap: 'fall'`; RETRY resets mw2 and mw3 to `idle`, unarmed, parked (mw2 y −2.5), player at x 2.2, deaths keep counting (1).
 
-**Orientation lock (separate script, production build):** touch mode 844×390 — before any gesture `orientation.lockState = 'idle'`; after one press of the on-screen JUMP button `lockState = 'locked'` and `document.fullscreenElement` was set (headless Chromium accepted fullscreen + `screen.orientation.lock('landscape')`). Desktop `?touch=0` — after a `D` key press `lockState` stayed `'idle'` and no fullscreen was requested. Real phones were not available, so lock behaviour on iOS Safari / Android Chrome is unverified; the overlay does not depend on the lock.
+**Phantom platform (PhantomPlatform)**
+- T7: pp1 (periodic) sampled for 6.5 s: saw `solid`, `warn`, `ghost`; 95 samples showed `body.solid === (state !== 'ghost')` with 0 mismatches; at least one `trap:warning { trap: 'phantomPlatform', id: 'pp1' }`; `discovered` true afterwards.
+- T8: stood on pp2 (contact): `trap:warning { id: 'pp2', mode: 'stand', delay: 0.9 }`, body solid; state `ghost` + `body.solid === false` 0.87 s later; the player fell through and died with `trap: 'fall'`; RETRY restores pp2 `solid` and the player at the start. (`discovered` is false after the retry because the respawn rebuilds the level — see §29.)
+- T9: pp3 (proximity): stayed `solid`, `discovered` false, `proxArmed` true while the player was at x 42; moving to x 43.6 gave `trap:warning { mode: 'proximity', delay: 0.6 }` within 0.8 s, then `ghost` with `body.solid === false`, then `solid` with `proxArmed` false and `rearmT` 1.54 counting down; it warned again while the player stayed close; the player (on the solid floor next to it) survived with 0 deaths.
 
-## 12. Regression: five-stage playthrough and the v0.1 flow script (v0.2 build)
+**Gravity betrayal (GravityTrap)**
+- T10: stage 09, zone plate gt1: `gravity:warning { id: 'gt1', delay: 0.5 }`, then gravity reversed 0.5 s later on the game clock (`gravity:changed { id: 'gt1', sign: -1 }`). The orb rose, landed on the ceiling underside and stood grounded at y = 5.180. Scene size and camera aspect were unchanged and all player/camera numbers stayed finite. Gravity restored (`sign: 1`) after the duration and the player landed on the floor at x 18.2, y 0.42, alive with 0 deaths. Exactly two `gravity:changed` events (sign −1, then +1), both tagged `gt1`.
+- T11 (a): proximity plate gt2 in stage 09 fired while the player stood at x 40.5 on G2 (`gravity:warning { id: 'gt2' }`), flipped, restored and the player landed at x 40.5 alive; gt1 stayed `idle`.
+- T11 (b): three idle jumps at x 14.5 on G1 made the Director fire `arm-gravity`; gt3 became `armed` and `trap:armed { id: 'gt3' }` fired. Stepping into gt3 at x 26 flipped gravity (`gravity:warning { id: 'gt3' }`), restored, and the player landed alive at x 26, y 0.42.
 
-- `qa/play.mjs` at 640×360 (the script needs a small viewport because the sandbox has no GPU; at 1280×720 the software renderer runs at ~9 fps and its scripted jumps miss): **all five stages cleared, 0 deaths, 3 stars each, console clean.** Scores 700 / 700 / 950 / 700 / 2750; times 7.99 / 7.98 / 5.76 / 13.32 / 21.69 s; stage 03 best combo 2 / x2 DOUBLE (door blocked until the echo arrived); stage 04 dormant fake floor stayed disarmed; stage 05 one pulse lit n1, n2, n3, best combo 4 / x5 MEGA. (The stage 05 combo varies between 4 / MEGA and 7 / ULTRA across runs; the combo window is timing based.)
-- `qa/flows.mjs` (v0.1 script): **44 PASS, 0 FAIL** in sections A–G (keyboard, pause/restart/menu, audio unlock, FakeFloor death + retry + Director `mercy-fake`, echo limit and eviction, Director `arm-floor`, settings persistence, reload, no-storage fallback, touch controls) and H at 1280×720 and 844×390. The script then timed out trying to click PLAY on the 390×844 portrait menu because the rotate overlay intercepts pointer events — the intended v0.2 behaviour — so its old H4 portrait check is obsolete.
+**Troll Director**
+- T12 (a): stage 07 with `?director=0`: `director.enabled` false; 10 direction reversals (pacing) produced no events and no fired tricks.
+- T12 (b): stage 07 normal: pacing at x 16 triggered `hint-wall` (attempt 1, firedCount 1, `director:event` emitted). After a fall death and RETRY, the same pacing on attempt 2 did **not** fire `hint-wall` (`repeatGap`). On attempt 3 the same pacing fired it again.
+- T12 (c): tutorial stage 06 has no Director events; three idle jumps fired nothing.
+- T13: stage 04: three idle jumps at x 36.4 on G2, right next to the dormant fake floor f1, were refused (`f1.armed` false, no `arm-floor`). Moving to x 32.5 (far from f1) and three more idle jumps fired `arm-floor` and armed f1.
+- The finale bot run also logged `hint-phantom` firing from the new `trapAvoidance` condition after the player crossed the phantom platform (§25).
 
-## 13. Screenshots reviewed by eye (v0.2, `qa/shots/v02-*.png`, git-ignored)
+**Echo and traps**
+- T14: stage 10: player ran to plate s1 (x 21.45), created an Echo, ran to the closed gate d1 (x ~26.3) and released the controls. An in-page sampler confirmed the gate was closed while the Echo was still travelling, and then open with the Echo alive on the plate (`switches[0].byEcho === true`, echoes ≥ 1); the player was blocked at the gate until then and did not die. Phantom and gravity trap states stayed consistent and `gt1` stayed idle.
 
-- `v02-portrait-gate.png` (390×844): full-screen rotate overlay, phone outline, title and text, no game visible.
-- `v02-tutorial-step2.png` (844×390): tutorial 2 / 4, ECHO button circled in purple, orb on the plate.
-- `v02-echo-holds-plate.png` (844×390): tutorial 4 / 4, toast "ECHO 1 HOLDS THE PLATE", solid cyan player orb next to the hollow echo with play triangle and time bar, HUD REC dot, touch cluster.
-- `v02-layout-568x320.png`, `v02-layout-667x375.png`: compact layout, all buttons separate and readable.
-- `v02-desktop-stage03.png`, `v02-touch-landscape.png`, `v02-menu-844x390.png`, `v02-levels.png`.
-- `v02-results.png` was captured mid-fade of the results panel; `v02-results-settled.png` (0.9 s after `state = results`) shows the complete panel: stars, four cells, NEXT STAGE. Not a bug.
+**Audio, desktop, menu, version**
+- T15: after a click `audio.ready` was true; `trapWarning` / `trapTriggered` for `fakeFloor`, `movingWall`, `phantomPlatform` and the default, plus `gravityWarning`, `gravityFlip(true/false)` and `trapArmed` all ran without an exception and the context stayed ready. (Not auditioned by ear — §29.)
+- T16: desktop 1280 × 720: native layout (no `virtual-landscape`), canvas backing 1280 × 720, no scroll, aspect 16 : 9, touch controls hidden; Escape pauses. Keyboard gameplay at 800 × 450 (`?stage=6&touch=0`): holding `D` moved the player from x 2.20 to > 3.70 and `Space` lifted the orb above y 0.75.
+- T17: menu shows "SAKKA LABS / PROTOTYPE 0.4"; LEVELS shows 10 stage cards `01 AWAKENING … 10 BETRAYAL`, with the later cards locked on a fresh save.
+- T18: `package.json` version 0.4.0.
 
-## 14. Bugs found in 0.2 testing and fixed
+**Mobile virtual landscape (`hasTouch`, `isMobile`, DPR 3)**
+- T19 (390 × 844, `?stage=6&touch=1`) and T20 (360 × 800): `body.virtual-landscape`, `dataset.layout = virtual`, no `.orientation-gate`, state `playing`, stage 06, `#app` rect = (0, 0, 390, 844) / (0, 0, 360, 800), computed transform `matrix(0, 1, -1, 0, 390, 0)` / `matrix(0, 1, -1, 0, 360, 0)`, canvas backing store 1688 × 780 / 1600 × 720, camera aspect 2.164 / 2.222, scene 844 × 390 / 800 × 360, no page overflow, touch controls visible, the stage-06 area hint shown. `elementFromPoint` at the physical centre of JUMP returns the JUMP button, and a real `touchscreen.tap` there lifts the orb while the game stays `playing`. Turning the viewport to 844 × 390 / 800 × 360 switches to the native layout without pausing; turning back restores virtual landscape, still playing.
+- The v0.3 virtual-landscape tests (rotation of the whole interface, touch hits on every button, the stage 03 echo flow in portrait) were re-run in the v0.3 suite (§26).
 
-| # | Symptom | Cause | Fix |
+## 25. New stage bot playthrough — `qa/v04play.mjs` (stages 06–10, 480 × 270, software WebGL)
+
+The bot uses the same helpers as `qa/play.mjs` (virtual input + real button clicks, in-page frame-accurate jumps). Re-run on the final build `index-Ck2egDaQ.js`: **all five stages CLEARED, 0 deaths, 3 stars each, console clean**, times 7.09 / 13.87 / 11.87 / 12.85 / 15.04 s, scores 700 / 700 / 700 / 700 / 950, `next` null on stage 10. Log highlights from the run:
+
+- **06 COLLAPSE** — saw the f1 warning, ran across every floor, portal reached: CLEARED, score 700, time 7.08 s, 0 deaths, 3 stars; NEXT STAGE shows `07 / THE WALL`; save unlocked 7.
+- **07 THE WALL** — waited for mw1's rise, jumped to G2, stopped at x 31.3: mw2 and mw3 both in `telegraph`; mw2 reached `hold` with bottom 0.00 / top 5.00; mw3 completed its cycle to `done`; then jumped the last gap and reached the portal: CLEARED, 700, 13.85 s, 0 deaths, 3 stars, unlocked 8.
+- **08 PHANTOM** — crossed pp1 in a fresh solid phase; ran over pp2 (state `ghost`, `discovered` true after crossing, x 42.1); triggered pp3 at x ~43.5 and saw `warn > ghost > solid` with `rearmT` 1.6, then crossed: CLEARED, 700, 12.02 s, 0 deaths, 3 stars, unlocked 9.
+- **09 GRAVITY** — gt1 flipped at x 17; landed on the ceiling at y 5.18 (x 20.14), walked to x 23.2, fell back to the floor at y 0.42 (x 23.54); jumped to G2; gt2 fired by proximity, player landed at x 46.38; sleeper gt3 stayed unarmed; portal: CLEARED, 700, 12.81 s, 0 deaths, 3 stars, unlocked 10.
+- **10 BETRAYAL** — ran over f1/f2, stopped on plate s1 (x 21.57), created Echo 1, ran to the gate; the door stayed closed until the Echo arrived, then opened (echo at x 20.13, `s1` active); crossed, waited for pp1's fresh solid phase, jumped the gap, crossed f3, jumped to G3, gt1 flipped, the player landed at x 57.45 (`director` fired `hint-phantom` from trap avoidance), portal: CLEARED, score 950 (combo 2 / DOUBLE x2), time 15.02 s, 0 deaths, 3 stars, save unlocked 10. `next` is null (last stage).
+- Console: clean. Frames were slow (software renderer), so in-page timers were used for the tight windows.
+
+## 26. Regression runs on the v0.4 build
+
+- **`qa/play.mjs` (stages 01–05, 480 × 270):** first run failed at stage 01 "land P4" because the renderer had dropped to ~15.8 fps and the bot overshot onto the portal (`state=complete`, x 56.89) before the landing check. The immediately repeated run cleared **all five stages, 0 deaths, 3 stars each, console clean** — scores 700 / 700 / 950 / 700 / 2600, times 7.88 / 8.06 / 6.04 / 13.32 / 23.42 s; stage 05 best combo 4 / MEGA; the results screen then offered `06 / COLLAPSE`. Stage layouts and movement code were not changed; this is the same frame-accurate-bot sensitivity noted in 0.3.
+- **`qa/v03.mjs` (v0.3 suite, 104 checks):** two runs on the v0.4 build gave **103 / 104** and **101 / 104** (the script's logo check was updated from 0.3 to 0.4; nothing else changed).
+  - Run 1 failed only `B9 390x844: simulation keeps running in portrait (timer advances)` — `runTime 0.28 -> 0.28` in the script's fixed 400 ms window.
+  - Run 2 failed `B9` again and `F3 multi-touch walk + jump reached the plate` (joint overshoot: x 18.91 vs the plate centre 17.8 — the touch flow reached the plate and the tutorial did advance to 2 / 4, the script's final x window was missed) and `F8 echo plate feedback` (plate light 0.59 vs the 0.62 threshold at the sampled moment of the pulse; toast, flash 0.89 and `echo:interact` were present).
+  - Follow-up check for B9: a dedicated headless run at 390 × 844 DPR 3 held for 3 s measured 32 animation frames (~10 fps) and `runTime` 0.13 → 1.42 in virtual landscape, `state: playing`. The portrait simulation does run; the 400 ms window in the old script simply falls between frames at software-renderer speed. These are timing-window checks in the test script, not observed gameplay regressions; the same checks passed on v0.3 in the previous session's faster run.
+- Earlier v0.1 scripts (`qa/flows.mjs`) were not re-run in 0.4; the Director / fake-floor / echo-limit behaviours they covered are covered by §24 and v0.3 §26 above, except Director crush and `revealRoute`, which are unchanged since 0.1 and not re-tested here.
+
+## 27. Build output (v0.4)
+
+`npm run build` (Vite 8.4.6): `dist/index.html 1.12 kB`, `dist/assets/index-CH_emITQ.css 30.64 kB` (unchanged from 0.3), `dist/assets/index-Ck2egDaQ.js 740.63 kB` (gzip 188.45 kB; 0.3 was 723.35 kB — the increase is the new trap code and five stage data files). Runtime dependency count is still one (`three`).
+
+## 28. Corrections made while bringing the v0.4 tests to 76 / 76
+
+| # | Item | Cause | Correction |
 | --- | --- | --- | --- |
-| 13 | Echo toast "ECHO 1 HOLDS THE PLATE" was replaced by "LINKED SWITCHES" in the same frame | `echo:interact` was emitted inside the switch loop, before the switch-group pass | `WorldEvents` queues echo switch interactions and emits them after the group pass |
-| 14 | At 641–720 px width (for example 667×375) the pause button was pushed off the right edge | Recorder meter/label only dropped at ≤ 640 px | Compact HUD rule moved to ≤ 720 px (hides meter/label, tighter chips, 72 px energy bar) |
-| 15 | RESO touch button was 50 px on narrow landscape screens | `max-width: 600px` rule used 50 px | Raised to 54 px |
-| 16 | First tap on an on-screen button did not request the orientation lock | `TouchControls` stops propagation on pointerdown, so the window listener never ran | `OrientationGate` listens for the first gesture in the capture phase |
+| 1 | Stage 08 bot died on pp3 (fell at x 50.27) | The first proximity numbers (delay 0.5, rearm 1.3) gave a 1.8 s window; the bot's own screenshot delay between "solid returned" and "run" used part of it under slow rendering | **Game data changed:** stage 08 pp3 now uses delay 0.6, rearm 1.6 (2.2 s window). The bot also takes its screenshot after crossing |
+| 2 | T1 / T3 / T10 delay checks failed on wall-clock polling | `page.evaluate` round trips took longer than the warning under software rendering, so the measured start was late | Tests now time `trap:warning` → `trap:triggered` / `gravity:changed` from event timestamps on the game clock |
+| 3 | T4 expected a sideways push from directly under the wall centre | A rising wall pushes along its motion axis first, so the orb is lifted onto the wall's top (designed behaviour from 0.1, not a bug) | Test now samples the run and accepts lift or sideways displacement, with no death |
+| 4 | T5 missed mw3's `telegraph` state | Observation loop started after the blocker had already reached its hold | An in-page 8 ms sampler now records mw3's state sequence from the trigger |
+| 5 | T8 expected `discovered` to stay true after RETRY | A respawn rebuilds the level through `LevelManager.load()`, so traps are new instances | Test now checks the platform is solid again and records the per-attempt discovery limit as a known behaviour |
+| 6 | T10 "both sign changes" check failed | The event list was read once after the first flip and reused after the restore | Events are re-read after the restore |
+| 7 | T11 director-armed plate check failed | The test did its idle jumps at x 20, inside the gt1 zone (17–20.6), so gravity was already inverted | Idle jumps now happen at x 14.5, outside every zone |
+| 8 | T14 finale echo check failed with the player dying | The bot kept RIGHT held through a screenshot while waiting at the door, then ran onto the phantom platform in its ghost phase | RIGHT is released at the door before the screenshot; the gate/echo conditions are sampled in-page |
+| 9 | T16 keyboard check failed at 1280 × 720 | Software WebGL at 1280 × 720 runs at ~4 fps in this sandbox; 450 ms of holding D produced one physics step | The 1280 × 720 test keeps the layout and pause checks; keyboard movement is tested at 800 × 450 with a wait condition |
+| 10 | Mobile checks threw `viewport.width: expected number` | Passed an array instead of `{width, height}` to `newContext` | Fixed in the script |
+| 11 | First run on the final build: T20 hint and rotation checks failed | Fixed `sleep(900)` / `sleep(500)` waits were too short for the hint fade-in and the resize event at that frame rate | `mobileChecks` now polls for the hint and for the layout switch; re-run 76 / 76 |
 
-## 15. Not tested in 0.2 (honest gaps)
+Only row 1 changed game data. All other rows are corrections inside the QA scripts.
 
-- **Real phones / touchscreens.** Buttons were pressed with pointer (mouse) events in headless Chromium with `hasTouch`. Multi-touch with real fingers was not tested; per-pointer logic ran with one pointer at a time (plus keyboard Space while holding a button).
-- **Real browsers for orientation.** Safari, Firefox, Edge and real-device orientation-lock permissions were not tested.
-- **Sound by ear** and **human play feel** remain untested as in 0.1. Safe-area insets (notches) are 0 in the test browser and were not simulated.
-- The full five-stage bot playthrough passed only at 640×360 because of software-rendering speed.
+## 29. Not tested in 0.4 (honest gaps)
 
-## 16. GitHub Pages deployment (v0.2)
+- **Real devices / other browsers / real touchscreen:** unchanged from 0.3 — headless Chromium with software WebGL only. Mobile checks in T19/T20 use Playwright's touch context, `elementFromPoint` and `touchscreen.tap`.
+- **Sound by ear:** the new fake-floor, wall and phantom warning/trigger sounds were checked only as "the Web Audio calls run without an exception and the context stays running". Nobody listened to them.
+- **Vibration:** no vibration code exists in the build (none was added in 0.4); vibration on real hardware was not tested.
+- **Human playtest / difficulty:** no person played the new stages. Par times (24–60 s) and the bot times (7–15 s) are not evidence of fair human difficulty; stage 08's proximity window and stage 10's echo-timing are the tightest spots.
+- **Wall crush:** the moving-wall crush branch (both pushes blocked) was not triggered in 0.4; the shipped walls push or lift the player instead.
+- **Unused options:** `FakeFloor.respawn: false`, `GravityTrap.echoTrigger`, event `attemptMin` / `attemptMax` and `singleUse: false` walls are implemented and documented, but no shipped stage uses them and no test exercises them.
+- **Director events not individually triggered by a test:** `mercy-wall`, `hint-ambush` (stage 07), `hint-wall` (stage 04, old stage, not re-triggered in 0.4), `mercy-collapse`, `hint-echo`, `hint-gravity` (stage 10), `hint-phantom` (stage 04 old). They use the same condition/fire code as the events that were tested (`hint-wall` stage 07, `arm-floor`, `arm-gravity`, `hint-phantom` stage 10, `mercy-fake` in earlier versions); `revealRoute` and `activatePlatform` are unchanged from 0.1 and still not exercised by a test.
+- **Director `attemptMax` / `repeatGap` > 1:** only the default `repeatGap: 1` was exercised.
+- **Frame rate:** software WebGL ran at ~10–22 fps depending on viewport; no real-device FPS, battery or long soak test.
+- **Screenshots:** the new `qa/shots/stage06..10-*.png` captures (480 × 270) were reviewed only as automated artefacts; see §30 for what was looked at.
 
-- Workflow `Deploy to GitHub Pages` (`.github/workflows/deploy.yml`): every run for the v0.2 commits finished with conclusion `success` — #28–#37 for the code and style commits (`14366e2` … `837eb97`) and #38–#39 for the GDD and technical spec (`8fefc72`, `8d984b6`). Run #40 (AGENTS.md) and the run created by this TESTING commit were polled after the push and also finished `success`. Runs are listed at https://github.com/Samisam8/AFTERMATH/actions/workflows/deploy.yml.
-- `https://samisam8.github.io/AFTERMATH/` answered HTTP 200 and its HTML loaded `assets/index-Cy6XN53s.js` (720,353 bytes) and `assets/index-DRANzF9O.css`, the same asset names as the local production build the section 11–12 tests ran against.
-- The live URL was opened in headless Chromium (touch/mobile context, software WebGL), console captured:
-  - **Landscape 844×390, `?touch=1`:** menu logo reads "SAKKA LABS / PROTOTYPE 0.2"; overlay hidden; clicking PLAY starts stage 01 (`state = playing`), touch controls visible, no overflow; the first tap requested fullscreen (`document.fullscreenElement` set). Rotating the viewport to 390×844 shows the overlay ("ROTATE YOUR DEVICE"), pauses the game (`state = paused`, `_orientationPaused = true`), hides the HUD and the touch controls, and the timer stays frozen (`runTime` unchanged over 0.4 s). Rotating back to 844×390 hides the overlay, returns to `playing` and the timer runs again. Console clean.
-  - **Opened directly in portrait 390×844, `?touch=1`:** overlay active on the menu, no overflow, console clean.
-  - **`?stage=3&touch=1` at 844×390:** `playing`, tutorial card visible at 1 / 4 ("Walk onto the glowing plate. The door ahead needs weight on it."), recording ring and HUD REC state on, console clean.
-- The section 11–12 scripted suites (60 / 60 QA checks, five-stage bot run, v0.1 flow script) ran against the identical local production build, not against the live URL.
+## 30. Review of screenshots and known issues
 
----
+- `qa/shots/stage06-collapse.png`, `stage07-blocked.png`, `stage08-proximity.png`, `stage09-ceiling.png` and `stage10-door.png` were opened and looked at after the final bot run. They show the neon geometric look unchanged (dark navy background, rounded slabs, orange/purple/gold accents), the HUD, the stage hints, the echo and plate during the stage 10 door opening, the stage 09 ceiling walk with the inverted orb, and the new stage names in the HUD. No clipping or broken layout was seen in these five captures. This is a spot check, not a review of every screen.
+- Known issue (minor, design choice): the phantom "discovered" tick pattern disappears after a respawn because the level is rebuilt.
+- Known issue (minor): on a stage that has a blocking wall, the wall's push direction depends on where the player overlaps it; a player directly under a rising wall is lifted onto it and can ride it. No death results.
 
-# Prototype 0.3 — tests performed (virtual landscape, finished echo, mobile and gameplay polish)
+## 31. GitHub Pages deployment (v0.4)
 
-Everything in this part was run on the v0.3 code. The 0.1 and 0.2 parts stay as history: the v0.2 portrait gate, portrait pause and touch sizes, and the 0.2 B/C/D layout numbers are superseded by sections 18–19. Movement numbers, physics, traps, Resonance rules, Director, saves and stage layouts were not changed in 0.3.
+The v0.4 work was pushed to `Samisam8/AFTERMATH` `main` in small commits through the GitHub file tools (code first, docs last). Each push to `main` starts `.github/workflows/deploy.yml`. Checked on 2026-12-31 with:
 
-## 17. Environment and build (v0.3)
+`curl -s "https://api.github.com/repos/Samisam8/AFTERMATH/actions/workflows/deploy.yml/runs?per_page=10"`
 
-- Node v24.22.1, npm 11.19.1, Ubuntu cloud sandbox. Chromium "headless shell" 161.0.8219.4 with `playwright-core` 1.56.1 (re-installed after a cloud runner reset), software WebGL (ANGLE + SwiftShader). No GPU, no phone, no touchscreen. Chromium libraries and fonts were again extracted to `/tmp` on the test machine only; nothing was added to the project or repo. Dependencies were installed with `npm ci` from the committed lockfile; no dependency was added or upgraded.
-- All results below are from the **production build** served by `npx vite preview --host 127.0.0.1 --port 4173`. The dev server was not used for the 0.3 checks.
-- `npm run build` (Vite 8.4.6), exit code 0:
+All deploy runs on `main` after the v0.4 commits ended `completed` / `success` (some runs in the middle were `cancelled`, the normal behaviour when a newer push supersedes a queued Pages deploy). The last run at the time of the check was the `docs: TECHNICAL_SPEC for Prototype 0.4 …` commit: `success`.
 
-```
-✓ 66 modules transformed.
-dist/index.html                   1.12 kB
-dist/assets/index-CH_emITQ.css   30.64 kB
-dist/assets/index-C452rv-t.js   723.35 kB
-```
+Live check on https://samisam8.github.io/AFTERMATH/ after that run:
 
-## 18. v0.3 QA script (production build): 104 / 104 passed
+- `index.html` references `assets/index-Ck2egDaQ.js` and `assets/index-CH_emITQ.css` — the same file names as the local production build (`docs/TESTING.md` §27), so Pages is serving the v0.4 build.
+- The live bundle contains the strings `PROTOTYPE 0.4` and `ALL TEN STAGES CLEARED`, and `https://samisam8.github.io/AFTERMATH/assets/index-Ck2egDaQ.js` returns them.
 
-Script `qa/v03.mjs` (git-ignored, local only). Fresh browser contexts per scenario; real pointer (mouse) events on the on-screen buttons at their bounding-box centres; real Chrome DevTools Protocol touch events (`Input.dispatchTouchEvent` touchStart / touchEnd, one point per finger, at physical pixel positions) for the touch checks; real keyboard events for desktop; console errors captured in every section and failing the section. Viewports: 390×844 and 360×800 portrait (virtual landscape), 844×390 and 568×320 landscape (native), 1280×720 and 1024×768 desktop, plus the layout matrix below.
-
-**Virtual landscape (390×844 and 360×800, `?touch=1`)**
-
-- `body.virtual-landscape` is set, `body.dataset.layout = 'virtual'`, `--vland-w` / `--vland-h` are 844 / 390 and 800 / 360, `aftermath.viewport` reports `{ portrait: true, virtual: true, width: 844, height: 390 }` (and 800 / 360).
-- Computed transform of `#app` is `matrix(0, 1, -1, 0, 390, 0)` (and `…, 360, 0`); the physical bounding box of `#app` is the whole viewport (0, 0, 390, 844) — no unused bar, no gap.
-- No rotate overlay exists; no element with class `orientation-gate` is active; the game is not paused by orientation (menu and playing states both run normally).
-- `aftermath.scene.width / height` is 844 × 390 (800 × 360); the canvas backing store is the same size times the pixel ratio (capped at 2) and its CSS box covers the whole screen; camera aspect is 2.164 (2.222), view 30.3 × 14 world units (31.1 × 14).
-- Page does not scroll: `scrollWidth === innerWidth`, `scrollHeight === innerHeight`.
-- Hit-test: `document.elementFromPoint` at the physical centre of every touch button (LEFT, RIGHT, JUMP, ECHO, RESO, pause) returns that button or a child of it, in the rotated layout.
-- Real pointer events on the rotated buttons move the player (RIGHT / LEFT) and jump (JUMP); the simulation clock advances (not frozen).
-- CDP touch events at the physical button centres: RIGHT and LEFT move the player, JUMP lifts the orb, ECHO creates an echo on stage 03, RESO fires a pulse; release stops the action.
-- Multi-touch: a touch on RIGHT and a second touch on JUMP held at the same time gives `input.down('right') === true` and `input.down('jump') === true` in the same frame, the player moves and leaves the ground; lifting one finger keeps the other action.
-- Console clean in all of these flows.
-
-**Rotation and resize round trips** — `setViewportSize` 844×390 → 390×844 → 360×800 → 844×390 → 390×844: after every step the layout class (`native` / `virtual`), logical size, scene and canvas size, camera aspect and no-scroll condition are correct, the game stays in `playing` and the timer keeps running. Nothing pauses or hides.
-
-**Stage 03 echo experience by touch in virtual landscape (390×844)**
-
-- Start: recording active, `player.recGroup.visible` true and `player.recLabel.visible` true, tutorial card 1 / 4 with pictogram `walk`.
-- On the plate: switch active, tutorial advances to 2 / 4 with pictogram `call`; the touch ECHO button is hinted.
-- Touch ECHO: Echo 1 created (`echoes.echoes.length === 1`), `echo.tag === '1'`, `echo.colorIndex === 0`, recording restarts; tutorial 3 / 4 with pictogram `hold`.
-- Echo arrives and holds the plate: `switch.active && switch.byEcho`, `echo.holding`; while held, `switch.pulseT` cycles and the plate light is brighter than the resting value; toast "ECHO 1 HOLDS THE PLATE"; gate `d1` opens.
-- Tutorial 4 / 4 with pictogram `run`; `tutorial:done` fires and `hud.tutStep` completes.
-- Through the door to the portal → results screen → NEXT STAGE starts stage 04 in virtual landscape; pause by touch → pause overlay, timer frozen → RESUME, RESTART STAGE, LEVELS all work.
-- Console clean through the whole flow.
-
-**Menu and desktop**
-
-- Menu at 390×844: virtual landscape, PLAY inside the physical viewport, no overflow, logo says "SAKKA LABS / PROTOTYPE 0.3"; a real touch on the rotated PLAY button starts stage 01 (`state = playing`, scene 844 × 390, touch controls visible).
-- Desktop 1280×720, `?touch=0`: native layout, keyboard play (`D`, `Space`), pause / resume, echo limit: 3 live echoes, a 4th evicts the oldest (ids and colours as documented), console clean.
-- Menu at 844×390: native layout, PLAY visible, no overflow, logo says PROTOTYPE 0.3.
-
-**Layout matrix** — 844×390, 667×375 and 568×320 native; 390×844, 360×800 and 412×915 virtual; 1280×720 and 1024×768 desktop: no horizontal or vertical overflow; HUD chips, tutorial card, hint line and pause button inside the logical box; touch controls visible during play with no overlap between buttons or with HUD / tutorial / hint; every target ≥ 54 px (RESO 68 px at 844×390, 60 px at 568×320 and 667×375 heights ≤ 470 px check, 58 px at `max-width: 600px`); console clean at every size.
-
-## 19. Regression: five-stage bot playthrough (v0.3 build)
-
-- `qa/play.mjs` at 480 × 270, software WebGL, measured ~21.7 fps in the page: **all five stages cleared, 0 deaths, 3 stars each, console clean.** Scores 700 / 700 / 950 / 700 / 2600 (stage 05 combo timing varies between runs, as in 0.2).
-- The same script at 640 × 360 delivered only ~13.3 fps in this sandbox (the 0.2 run was 25–52 fps) and the frame-accurate bot then dies on stage 01 P3. That is a limit of the software renderer in the test machine, not a gameplay change: stage layouts and movement numbers are identical to 0.2 and the bot clears every stage at 480 × 270.
-
-## 20. Screenshots reviewed by eye (v0.3, `qa/shots/v03-*.png`, git-ignored)
-
-- `v03-*` portrait 390×844: main menu in virtual landscape (rotated interface filling the screen), the stage-03 play view with the red REC sign above the orb, the tutorial card with pictograms, the echo number tag above the held echo, the plate pulsing in the echo colour, the results screen.
-- Native 568×320 with the bigger RESO target; menu at 844×390.
-- Everything reviewed looked correct: the rotated layout fills the screen, text and controls are upright relative to the logical landscape, nothing is clipped and no control overlaps another. Screenshots do not prove touch accuracy; that is covered by the hit-tests and touch events in section 18.
-
-## 21. Corrections made while bringing the v0.3 tests to 104 / 104
-
-| # | Item | Correction |
-| --- | --- | --- |
-| 17 | Script read `input.isDown()` | The hook is `input.down()` |
-| 18 | Touch echo flow kept RIGHT pressed while standing on the plate and overshot it | Script releases RIGHT at `cx - 0.75` before pressing ECHO |
-| 19 | Echo position compared exactly with the switch centre | Script compares echo x with the switch `cx` with tolerance 1.25 units (sensor half width) |
-| 20 | Echo-limit check sampled too early in slow software rendering | Script waits for `recorder.duration >= 0.5` (game time) and for the maximum echo id before counting |
-
-These were corrections in the QA script's own expectations and timing. No game-logic change was made during the final QA run; the only later edit to a game file was a comment in `styles/game.css`.
-
-## 22. Not tested in 0.3 (honest gaps)
-
-- **Real devices.** No physical phone, tablet or touchscreen was used. Touch input was sent as real pointer events and CDP touch events at the physical button positions, including through the 90° rotation; real fingers, palm rejection and multi-finger lifts beyond two touches were not tested.
-- **Other browsers.** Safari (iOS and macOS), Firefox and Edge were not run. CSS container queries, `cqw`/`cqh`, transforms and pointer capture are standard in current versions, but that is not a test.
-- **Address bar, safe area, fullscreen.** Headless Chromium has no collapsing address bar and safe-area insets are 0; notches and the real amount of visible height in mobile browsers were not measured.
-- **Orientation lock on real hardware.** Lock behaviour on Android Chrome and iOS Safari is unverified; the layout does not depend on it (virtual landscape works with or without a grant). If a browser grants the lock, the device turns to native landscape and the layout switches back automatically by code path, but that switch after a lock was not observed on a device.
-- **Sharpness on high-DPI phones.** The pixel ratio is capped at 2 (canvas backing store 1688 × 780 at 390 × 844, DPR 3); it was not viewed on a real screen.
-- **Sound by ear.** The new tutorial-done chime and all other sounds were only checked as "audio context runs"; nobody listened to them.
-- **Human play feel.** No person played the rotated layout; how natural holding the phone rotated feels was not measured. The rotated view puts the top of the game at the right edge of the phone.
-- **Frame rate on real hardware.** Software WebGL ran at ~13–22 fps in the sandbox; real-device FPS was not measured. No soak test, no battery test.
-- All other gaps of 0.2 still apply (Director events not individually triggered, echo–echo intersection not triggered by a test, no screen-reader test, stage length not measured with real players).
-
-## 23. GitHub Pages deployment (v0.3)
-
-- Workflow `Deploy to GitHub Pages`: the runs for the v0.3 code commits finished `success` — #42–#49 (`d167979`, `6aa38c2`, `3f4be42`, `b5687fa`, `84a1c95`, `ebd7c4f`, `69ac961`, `93f43cb`), and the documentation runs #50 (`41f329a`, README + ROADMAP), #51 (`5d7ccf8`, GDD), #52 (`ec157fc`, TECHNICAL_SPEC). Run #53 (`f3629ff`, AGENTS.md) was queued at the last poll before this file was written; the run for this file was polled after the push. Runs: https://github.com/Samisam8/AFTERMATH/actions/workflows/deploy.yml.
-- `https://samisam8.github.io/AFTERMATH/` answered HTTP 200 and its HTML loads `assets/index-C452rv-t.js` and `assets/index-CH_emITQ.css` — the same asset names as the local production build the section 18–19 tests ran against.
-- Live script `qa/live.mjs` (28 / 28 passed, headless Chromium, touch context, software WebGL, console captured):
-  - **Landscape 844×390:** native layout (`portrait: false`, `virtual: false`), canvas backing store 1688 × 780 (CSS box 844 × 390, device pixel ratio 3 capped at 2), camera aspect 2.164, menu logo reads "SAKKA LABS / PROTOTYPE 0.3"; clicking PLAY starts stage 01 (`playing`, touch controls visible); console clean.
-  - **Portrait 390×844 (opened directly):** `body.virtual-landscape`, no gate overlay, state `menu` (not paused), computed transform `matrix(0, 1, -1, 0, 390, 0)`, physical `#app` rect (0, 0, 390, 844), canvas 1688 × 780 with CSS box (0, 0, 390, 844), aspect 2.164, no scroll. `elementFromPoint` at the physical centre of PLAY returns the button; a real touch tap on it starts stage 01 with the virtual landscape still active and the touch controls visible; `elementFromPoint` at the physical centre of JUMP returns the JUMP button; a real touch tap on JUMP lifts the orb (y 0.42 → 0.91) while the timer runs. Console clean.
-  - **Portrait 360×800:** the same checks pass: transform `matrix(0, 1, -1, 0, 360, 0)`, rect (0, 0, 360, 800), canvas backing 1600 × 720 (CSS 360 × 800), aspect 2.222, touch PLAY → playing, JUMP hit-test and lift 0.42 → 0.91, console clean.
-- The 104-check QA suite and the five-stage bot ran against the identical local production build, not against the live URL.
+Not done on the live site: the Playwright QA scripts (`qa/v04.mjs`, `qa/v04play.mjs`, `qa/play.mjs`, `qa/v03.mjs`) were run against the local production build on `127.0.0.1:4173`, not against the GitHub Pages URL. `qa/live.mjs` exists for a live smoke check but was not re-run in 0.4; a manual browser check of the live menu and stage 10 is still open.
