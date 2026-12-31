@@ -10,8 +10,8 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
 
 - **Game:** AFTERMATH – THE WORLD BETRAYS YOU
 - **Studio:** SAKKA LABS
-- **Milestone:** Prototype 0.2 (single-player, no monetization, no multiplayer)
-- **Genre:** 2D side-view hybrid platformer in the browser, visually 2D, rendered with Three.js and an orthographic camera. **Landscape only** since 0.2.
+- **Milestone:** Prototype 0.3 (single-player, no monetization, no multiplayer)
+- **Genre:** 2D side-view hybrid platformer in the browser, visually 2D, rendered with Three.js and an orthographic camera. **Always shown in landscape**: native landscape when the device is landscape, virtual landscape (the whole interface rotated 90°) when it is portrait, since 0.3.
 - **Core mechanic:** the player creates **echoes** of their own past movements. Echoes replay those recorded paths and interact with the world (platforms, switches, triggers, energy devices, resonance chains).
 - **Pillars:**
   1. **ECHO** — your past becomes part of the level.
@@ -42,7 +42,7 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
   - 05 RESONANCE — multiple echoes, switches, energy devices, basic resonance chain reactions, exit challenge.
   - Target stage length 30–90 seconds. Every stage must be completable to a real exit.
 - **UI:** main menu (AFTERMATH logo, "THE WORLD BETRAYS YOU", PLAY, LEVELS, SETTINGS), HUD (score, stage number, echo count, resonance energy, pause), pause menu, death screen (short animation, death reason when available, RETRY, MENU), completion screen (score, time, death count, resonance combo, star rating, NEXT STAGE). Premium modern look, consistent typography, spacing and colors. Every button must work.
-- **Input:** Desktop A/Left, D/Right, Space/W/Up jump, Shift Resonance, Escape pause. Mobile: left, right, jump, resonance, pause buttons with large targets, no page scroll, no zoom during play, landscape-first. Since 0.2 the game is landscape only: portrait shows a rotate overlay, pauses play and hides the controls (see section 10).
+- **Input:** Desktop A/Left, D/Right, Space/W/Up jump, Shift Resonance, Echo on E/Q, Escape pause. Mobile: left, right, jump, echo, resonance and pause buttons with large targets, no page scroll, no zoom during play. Since 0.3 the game is always shown in landscape: in portrait the whole interface (canvas, HUD, menus, tutorial, touch controls) is rotated 90° as a virtual landscape and the game never pauses for orientation. No rotate-device overlay (see sections 10 and 11).
 - **Visual/audio effects:** particle bursts, screen shake, glow pulses, trails, sound and effects settings.
 
 ## 3. Repository structure and code organization
@@ -51,7 +51,7 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
 index.html  package.json  vite.config.js  README.md  LICENSE  .gitignore  AGENTS.md
 public/assets/{textures,audio,fonts}/
 src/main.js
-src/core/{Game,SceneManager,Camera,InputManager,GameState,EventBus}.js
+src/core/{Game,SceneManager,Camera,InputManager,GameState,EventBus,Visuals}.js
 src/player/{Player,Movement,Abilities}.js
 src/physics/{Physics2D,Collision,CollisionLayers}.js
 src/echo/{EchoRecorder,EchoPlayback,EchoManager}.js
@@ -60,7 +60,7 @@ src/traps/{TrapManager,FakeFloor,MovingWall,PhantomPlatform,GravityTrap}.js
 src/resonance/{ResonanceManager,ChainReaction}.js
 src/director/TrollDirector.js
 src/progression/{SaveManager,ScoreManager}.js
-src/ui/{MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls,OrientationGate}.js
+src/ui/{MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls,ViewportGate}.js
 src/audio/AudioManager.js
 styles/{main,menu,game}.css
 docs/{GDD,TECHNICAL_SPEC,ROADMAP,TESTING,BRIEF}.md
@@ -80,7 +80,8 @@ Rules:
 - Target 60 FPS on capable devices, stable 30 FPS on weaker phones.
 - Low memory, small initial download, fast load, minimal dependencies.
 - Handle many aspect ratios; never crop gameplay-critical elements.
-- Landscape-only on phones since 0.2: portrait shows a rotate overlay instead of gameplay.
+- Always landscape since 0.3: on a portrait phone the interface is rotated 90° (virtual landscape, `ui/ViewportGate.js`) and the game keeps running. Do not add a rotate-device overlay, a portrait pause or hidden controls back.
+- Layout inside `#app` must use container queries (`@container`) and `cqw` / `cqh` units, never `vw` / `vh` or width/height media queries, so that the layout depends only on the logical landscape box.
 - No external CDN assets, no paid assets, no external services.
 
 ## 5. Testing and quality assurance
@@ -94,7 +95,7 @@ Before calling a milestone complete:
 6. Test resonance chains and score multipliers.
 7. Test pause, death, instant retry, results, level select.
 8. Test LocalStorage persistence and the no-storage fallback.
-9. Test several viewport sizes: desktop landscape, phone landscape and the portrait rotate overlay.
+9. Test several viewport sizes: desktop landscape, phone landscape, and phone portrait in virtual landscape (rotated layout, touch hits at physical button positions, canvas size and camera aspect, no scroll).
 10. Check the browser console is clean.
 11. Record every test actually performed, and every known issue, in `docs/TESTING.md`.
 
@@ -125,9 +126,9 @@ Whenever a technical or design decision changes, update in the same change:
 
 If a feature is too complex for the current milestone, ship a working minimal version and document the limitation honestly in `docs/ROADMAP.md` and `README.md`.
 
-## 8. Current milestone definition of done (Prototype 0.2)
+## 8. Current milestone definition of done (Prototype 0.3)
 
-Landscape-only layout with portrait overlay, automatic pause and auto-resume; orientation lock requested best-effort on touch devices; touch controls reworked for landscape with comfortable, non-overlapping targets; the Echo mechanic readable in play (recording mark, distinct echo look, echo interaction feedback, short sequential tutorial in stage 03); light gameplay polish; production build succeeds; all tests in `docs/TESTING.md` recorded honestly; documentation updated; final report delivered. All 0.1 criteria (five stages, echoes, traps, Resonance, Director, UI, saves) still hold.
+Always show a virtual landscape: the v0.2 rotate-device overlay and portrait pause are removed; in portrait the whole interface is rotated 90°, uses the full screen, keeps the canvas, HUD, menus, tutorial and touch controls inside the rotated area, and keeps touch input accurate. Echo experience finished: obvious recording (REC label), distinct playback (number tag), clear plate/switch cue, short pictogram tutorial, practical stage 03 example. Mobile controls comfortable without overlap, simultaneous move + jump, Echo/RESO distinct. Light polish with better jump/land/echo/plate feedback and a small chime. Production build succeeds; all tests in `docs/TESTING.md` recorded honestly; the six documents (`README`, `GDD`, `TECHNICAL_SPEC`, `TESTING`, `ROADMAP`, `AGENTS`) updated; final report delivered. All 0.1 and 0.2 criteria (five stages, echoes, traps, Resonance, Director, UI, saves, touch rework, echo clarity) still hold.
 
 ---
 
@@ -150,13 +151,30 @@ Sections 1–8 above are unchanged. This appendix records the decisions that wer
 
 ## 10. Recorded implementation decisions (Prototype 0.2, first piece)
 
-Sections 1–9 stay as they are. This appendix records the v0.2 decisions (landscape-only layout, echo clarity, touch controls, polish). The five stages, movement numbers, physics, traps, Resonance rules, Troll Director, save format (`aftermath.save.v1`) and palette are unchanged.
+Sections 1–9 stay as they are (the landscape-only overlay described here was replaced in 0.3, see section 11). This appendix records the v0.2 decisions (landscape-only layout, echo clarity, touch controls, polish). The five stages, movement numbers, physics, traps, Resonance rules, Troll Director, save format (`aftermath.save.v1`) and palette are unchanged.
 
-- **Landscape only.** Portrait gameplay is removed. `src/ui/OrientationGate.js` checks `innerHeight > innerWidth`, toggles `body.orientation-locked` and a full-screen `.orientation-gate` overlay, and calls `Game.handleOrientation(portrait)`. In portrait the Game pauses a running stage (`_orientationPaused`), freezes the whole simulation in `loop()` (`render(0, …)` only), and hides HUD + touch controls through CSS; landscape resumes automatically. A manual pause in landscape clears `_orientationPaused`, so auto-resume never overrides a player pause.
-- **Orientation lock is best-effort.** On the first pointer/key gesture (capture phase) the gate tries `requestFullscreen()` then `screen.orientation.lock('landscape')` only for touch play or a coarse pointer. `lockState` is `idle | pending | locked | denied | unsupported`; the overlay never depends on it. Desktop keyboard play never requests fullscreen.
+- **Landscape only (superseded in 0.3).** Portrait gameplay was removed in 0.2. `src/ui/OrientationGate.js` checked `innerHeight > innerWidth`, toggled `body.orientation-locked` and a full-screen `.orientation-gate` overlay, and called `Game.handleOrientation(portrait)`. In portrait the Game paused a running stage (`_orientationPaused`), froze the whole simulation in `loop()` (`render(0, …)` only), and hid HUD + touch controls through CSS; landscape resumed automatically. In 0.3 the overlay, the pause and the hide logic are deleted and replaced by the virtual landscape (section 11).
+- **Orientation lock is best-effort.** On the first pointer/key gesture (capture phase) the gate tries `requestFullscreen()` then `screen.orientation.lock('landscape')` only for touch play or a coarse pointer. `lockState` is `idle | pending | locked | denied | unsupported` (0.3 adds `lock-requested`); the layout never depends on it. Desktop keyboard play never requests fullscreen.
 - **Echo reading aids.** Recording: two white arcs + a dot orbit the player (`Player.setRecording`), HUD shows a pulsing red REC dot. Replay: echo is hollow with a play triangle and a draining time bar. Echo interaction: plate/pillar takes the echo colour, echo flashes (`flashByIndex`), `echo:interact { kind, id, echoIndex }` is emitted after the switch-group pass (so its toast wins over LINKED SWITCHES), and a chime plays. Sensor echo bodies carry `echo: true, echoIndex`.
 - **Tutorial data.** A stage may set `tutorial: { title, done, steps: [{ check, text }] }`. HUD renders the card and advances on `playerOnPlate`, `echoOnPlate`, `gateOpen`, `nearExit`. Only stage 03 uses it. While step `echoOnPlate` waits for the first echo, the HUD ECHO chip and the touch ECHO button pulse. Stage 03 hint texts were shortened; no layout changed.
 - **Touch layout.** LEFT / RIGHT bottom-left; RESO (orange, raised), ECHO (purple), JUMP (gold, largest) bottom-right. Sizes 54–96 px with steps at `max-height: 470px` and `max-width: 600px`. `TouchControls` tracks pointers by `pointerId` and releases an action only when no pointer/key holds it; `touchmove` and `gesturestart` are prevented while touch mode is on and the state is `playing` or `dying`.
 - **HUD breakpoints (updated).** ≤ 1100 px hides stage name and timer; ≤ 720 px (was 640 px) also hides the recorder meter/label and narrows the energy bar (fixes the pause button being pushed off screen at 641–720 px). Portrait HUD wrap and rotate hint are deleted.
 - **Polish.** Small landing/jump rings from the pooled `Effects`; `echoInteract` chime in `AudioManager`. No new dependencies, no new draw-call-heavy systems.
-- **QA hooks (new).** `aftermath.orientation` (`portrait`, `lockState`), `aftermath.hud.tutStep`, `aftermath.player.recording` / `recGroup.visible`.
+- **QA hooks (new).** `aftermath.orientation` (`portrait`, `lockState`), `aftermath.hud.tutStep`, `aftermath.player.recording` / `recGroup.visible`. (In 0.3 `aftermath.orientation` became `aftermath.viewport`, see section 11.)
+
+---
+
+## 11. Recorded implementation decisions (Prototype 0.3)
+
+Sections 1–10 stay as history. This appendix records the v0.3 decisions (virtual landscape, finished echo experience, mobile control polish, light polish). Movement numbers, physics, traps, Resonance rules, Troll Director, save format, stage layouts and palette are unchanged.
+
+- **Virtual landscape instead of an overlay.** `src/ui/ViewportGate.js` replaces `src/ui/OrientationGate.js` (deleted; `Game.handleOrientation`, `_orientationPaused` and the `loop()` portrait freeze are removed). `ViewportGate.refresh()` reads `innerWidth` / `innerHeight`, sets `portrait = innerHeight > innerWidth`, writes logical size `width = portrait ? innerHeight : innerWidth`, `height = portrait ? innerWidth : innerHeight` into `--vland-w` / `--vland-h` on `<html>`, toggles `body.virtual-landscape` and `body.dataset.layout` (`virtual` / `native`), and calls `game.onViewportChange()` (which only calls `scene.resize()`). Events: `resize`, `orientationchange`, `visualViewport.resize`, `screen.orientation.change`, throttled to one refresh per animation frame. No Screen Orientation API dependency.
+- **CSS rotation.** `body.virtual-landscape #app { inset: auto; top: 0; left: 0; width: var(--vland-w); height: var(--vland-h); transform-origin: 0 0; transform: translateX(var(--vland-h)) rotate(90deg); }` maps logical (x, y) to physical (Wp − y, x): the rotated app covers the whole physical screen, its top edge is the physical right edge. Native landscape keeps `#app { position: fixed; inset: 0; }`.
+- **Logical layout rules.** `#app { container-type: size; }`. Every width/height `@media` rule in `styles/{main,menu,game}.css` is a `@container` rule and every `vw` / `vh` is `cqw` / `cqh`; only `prefers-reduced-motion` stays a media query. Do not add `vw` / `vh` or viewport media queries to layout CSS again; they break virtual landscape because the physical viewport is the wrong box.
+- **Canvas, camera, input.** `SceneManager.resize()` uses `#stage-layer` client size (`#app` client size), so renderer, canvas and camera aspect are the logical landscape values with no scaling or distortion. Touch input needs no coordinate mapping: `InputManager` is action based and the browser hit-tests pointer events through the CSS transform; `TouchControls` still tracks pointers by `pointerId` and prevents `touchmove` / `gesturestart` while playing, which also blocks scroll and zoom in virtual landscape.
+- **Orientation lock is optional.** `tryLock()` is unchanged in spirit: first gesture (capture phase), touch or coarse pointer only, `requestFullscreen()` then `screen.orientation.lock('landscape')`, `lockState` `pending | locked | denied | unsupported | lock-requested`. If the lock succeeds the device turns to native landscape and `refresh()` switches back to the native layout.
+- **Echo reading aids added.** In-world red `REC` label sprite above the orb (`Player.recLabel`) next to the orbiting arcs and HUD dot; numbered tag per echo (`EchoPlayback.tag`, 1 / 2 / 3, echo colour); held plate blinks brighter and pulses a ring + 3 particles in the echo colour every 0.55 s (`Switch.pulseT`, `active && byEcho`); finished echo fades with a ring + particle poof (`EchoManager.update`); `switch:changed` active triggers a tiny shake (0.045); tutorial chime `AudioManager.tutorialDone()` on `tutorial:done`. Canvas label sprites share cached textures through `Visuals.getLabelTexture` / `makeLabelSprite` (no image assets); colours live in `Visuals.ECHO_CSS`.
+- **Tutorial data (extended).** `tutorial.steps[]` gains an optional `icon` (`walk` | `call` | `hold` | `run`) drawn as a CSS pictogram (`.tut-pic`, `HUD.PICTO`). Stage 03 uses four short imperative lines; the `done` line gets an orb → portal pictogram. Card layout is inside `#app` and uses container units.
+- **Touch sizes (updated).** Left / Right 76 px, JUMP 96 px, ECHO 76 px, RESO 68 px (raised 28 px); `@container (max-height: 470px)`: 68 / 88 / 68 / 60 (raised 22); `@container (max-width: 600px)`: 60 / 78 / 62 / 58 (raised 18). Minimum target 54 px.
+- **Version and QA hooks.** Version labels read 0.3.0 (`package.json`, `src/main.js`, `MainMenu.js`). `aftermath.viewport` = `{ portrait, virtual, width, height, lockState, refresh }`; `aftermath.player.recLabel.visible`; `echo.tag`, `echo.colorIndex`, `echo.holding`, `echo.done`; `body.dataset.layout`. URL parameters unchanged.
+- **Testing tools.** The Playwright-based QA scripts (`qa/v03.mjs`, `qa/play.mjs`) stay git-ignored and local; results are recorded in `docs/TESTING.md` (104 / 104 checks on the production build, five-stage bot cleared).
