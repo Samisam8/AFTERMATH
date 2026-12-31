@@ -11,15 +11,17 @@ const FALL_TIME = 0.85;
  * collapses. Level data: { id, x, top, w, h, delay = 0.5, lethal = true,
  * dormant = false, respawn = 1.7 }.
  *
- * Lifecycle: solid -> warning (shake, flicker, cracks, for `delay` seconds) ->
- * collapsing (body becomes non-solid; if the player is still standing on it at
- * that instant and `lethal` is on, the player dies with a death reason) ->
- * gone (after FALL_TIME) -> solid again after `respawn` seconds.
+ * Lifecycle: solid -> warning (shake, flicker, cracks, dust, for `delay`
+ * seconds) -> collapsing (body becomes non-solid; if the player is still
+ * standing on it at that instant and `lethal` is on, the player dies with a
+ * death reason) -> gone (after FALL_TIME) -> solid again after `respawn`
+ * seconds. `respawn: false` (or 0) leaves the floor collapsed until the stage
+ * is reset / retried.
  *
  * The warning is deliberately readable: an orange strip that normally breathes
- * softly turns into a fast red blink, and cracks appear across the surface.
- * A dormant fake floor behaves like a normal platform until the troll director
- * arms it with arm().
+ * softly turns into a fast red blink, cracks appear across the surface and
+ * small embers fall from the edges while it creaks. A dormant fake floor
+ * behaves like a normal platform until the troll director arms it with arm().
  */
 export class FakeFloor {
   constructor(def, ctx) {
@@ -39,6 +41,8 @@ export class FakeFloor {
     this.defDormant = !!def.dormant;
     this.armed = !this.defDormant;
     this.respawnTime = def.respawn ?? 1.7;
+    this.respawnEnabled = def.respawn !== false && def.respawn !== 0;
+    this.dustT = 0;
 
     const box = boxFromTopLeft(def.x, def.top, def.w, this.h);
     this.body = new Body({ x: box.x, y: box.y, hw: box.hw, hh: box.hh, layer: CollisionLayers.TRAP, kind: 'fakeFloor' });
@@ -125,6 +129,7 @@ export class FakeFloor {
       this.fillMat.color.setHex(0x121a36);
       this.lineMat.color.setHex(ctx.accent ?? COLORS.cyan);
       this.cracks.visible = false;
+      this.cracks.scale.y = 1;
       this.stripMat.color.setHex(COLORS.orange);
       this.stripMat.opacity = this.armed ? 0.09 + 0.07 * (0.5 + 0.5 * Math.sin(time * 2.6 + this.cx)) + 0.5 * this.hint : 0;
       if (this.armed && p.alive && p.body.ground === this.body) {
@@ -144,6 +149,14 @@ export class FakeFloor {
       this.stripMat.opacity = 0.45 + 0.55 * blink;
       this.cracks.visible = true;
       this.crackMat.opacity = 0.35 + 0.65 * blink;
+      // Cracks grow across the floor as the collapse gets closer.
+      this.cracks.scale.y = 0.55 + 0.45 * k;
+      // Small embers and dust fall from the surface while it creaks.
+      this.dustT -= dt;
+      if (this.dustT <= 0) {
+        this.dustT = 0.09;
+        ctx.particles.emit(this.cx + (Math.random() - 0.5) * (this.w - 0.3), this.topY - 0.08, (Math.random() - 0.5) * 1.4, 1.2 + Math.random() * 2.2, COLORS.orange, 0.3 + Math.random() * 0.2, 12, 1.0);
+      }
       if (this.timer <= 0) this._collapse();
     } else if (this.state === 'collapsing') {
       this.fallT += dt;
@@ -157,12 +170,14 @@ export class FakeFloor {
       this.stripMat.opacity = 0;
       if (this.fallT >= FALL_TIME) {
         this.state = 'gone';
-        this.timer = this.respawnTime;
+        this.timer = this.respawnEnabled ? this.respawnTime : Infinity;
         this.group.visible = false;
       }
     } else if (this.state === 'gone') {
-      this.timer -= dt;
-      if (this.timer <= 0) this._restore();
+      if (this.timer !== Infinity) {
+        this.timer -= dt;
+        if (this.timer <= 0) this._restore();
+      }
     }
   }
 
@@ -212,6 +227,8 @@ export class FakeFloor {
     this.timer = 0;
     this.fallT = 0;
     this.hint = 0;
+    this.dustT = 0;
+    this.cracks.scale.y = 1;
     this.group.visible = true;
     this.group.position.set(this.cx, this.cy, 0.35);
     this.group.rotation.z = 0;

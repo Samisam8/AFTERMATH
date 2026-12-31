@@ -6,7 +6,20 @@ import { smoothstep, clamp, hexColor, COLORS } from '../core/Visuals.js';
  * GravityTrap (trap D) — reverse gravity for a short time.
  *
  * Level data: { id, x, top, w, h, warning = 0.5, duration = 3.0, cooldown = 1.6,
- * affectEchoes = false }.
+ * affectEchoes = false, trigger = 'zone' | 'proximity' | 'director', radius,
+ * echoTrigger = false }.
+ *
+ * Activation (v0.4):
+ *  - 'zone' (default): the player overlapping the zone triggers it.
+ *  - 'proximity': the player inside the zone expanded by `radius` (default 3.2)
+ *    triggers it, so the flip can happen just before the player reaches it.
+ *  - 'director': the zone never triggers by itself; the troll director arms it
+ *    with arm() and the next contact triggers it (it does not auto re-arm).
+ *  - `echoTrigger`: an echo body overlapping the zone also triggers it (the
+ *    player still takes the flip). Warning time always comes first.
+ *
+ * The trap keeps a `body` alias to its zone box so the troll director can run
+ * its fairness distance checks on it.
  *
  * Sequence: idle -> warning (flashing zone, orange ring, warning sound) ->
  * active (player gravity flips to -1; jumps go "down" in world space) ->
@@ -36,10 +49,14 @@ export class GravityTrap {
     this.cooldownTime = def.cooldown ?? 1.6;
     this.affectEchoes = !!def.affectEchoes;
     this.zone = boxFromTopLeft(def.x, def.top + def.h, def.w, def.h);
+    this.body = this.zone; // fairness checks use trap.body.x / y / hw / hh
+    this.trigger = def.trigger === 'proximity' ? 'proximity' : def.trigger === 'director' ? 'director' : 'zone';
+    this.proxRadius = def.radius ?? 3.2;
+    this.echoTrigger = !!def.echoTrigger;
 
     this.state = 'idle'; // idle | warning | active | cooldown
     this.timer = 0;
-    this.armed = true;
+    this.armed = this.trigger !== 'director';
     this.hint = 0;
     this.echoesSlept = false;
     this._build(ctx);
@@ -85,6 +102,27 @@ export class GravityTrap {
     this.state = next;
   }
 
+  /** Director action: arm a 'director' triggered zone. */
+  arm() {
+    if (this.armed || this.state !== 'idle') return false;
+    this.armed = true;
+    this.hint = 1;
+    this.ctx.effects.ring(this.zone.x, this.zone.y, COLORS.orange, { r0: 0.3, r1: 2.4, dur: 0.5, width: 0.18 });
+    this.ctx.bus.emit('trap:armed', { trap: 'gravityTrap', id: this.id, x: this.zone.x, y: this.zone.y });
+    return true;
+  }
+
+  _echoInZone() {
+    if (!this.echoTrigger) return false;
+    const bodies = this.ctx.echoes.getBodies();
+    const z = this.zone;
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i];
+      if (aabbOverlap(b.x, b.y, b.hw, b.hh, z.x, z.y, z.hw, z.hh)) return true;
+    }
+    return false;
+  }
+
   /** Director action: shorten (negative delta) the next flip. */
   adjustTiming({ delta = 0, factor = 1 } = {}) {
     this.duration = clamp(this.duration * factor + delta, 1.2, 5);
@@ -98,10 +136,17 @@ export class GravityTrap {
     const z = this.zone;
     if (this.hint > 0) this.hint = Math.max(0, this.hint - dt * 2);
     const inZone = p.alive && aabbOverlap(p.body.x, p.body.y, p.body.hw, p.body.hh, z.x, z.y, z.hw, z.hh);
+    let proxIn = false;
+    if (this.trigger === 'proximity' && p.alive) {
+      const r = this.proxRadius;
+      proxIn = Math.abs(p.body.x - z.x) <= z.hw + p.body.hw + r && Math.abs(p.body.y - z.y) <= z.hh + p.body.hh + r;
+    }
+    const echoIn = this._echoInZone();
+    const triggered = this.trigger === 'proximity' ? proxIn || echoIn : inZone || echoIn;
 
     if (this.state === 'idle') {
-      if (!inZone) this.armed = true;
-      if (this.armed && inZone && p.gravitySign > 0) {
+      if (this.trigger !== 'director' && !triggered) this.armed = true;
+      if (this.armed && triggered && p.gravitySign > 0) {
         this.armed = false;
         this._setState('warning');
         this.timer = this.warningTime;
@@ -184,7 +229,7 @@ export class GravityTrap {
     }
     this.state = 'idle';
     this.timer = 0;
-    this.armed = true;
+    this.armed = this.trigger !== 'director';
     this.duration = this.defDuration;
     this.hint = 0;
   }
