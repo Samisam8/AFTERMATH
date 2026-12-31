@@ -33,7 +33,7 @@ export class MainMenu {
           <div class="logo-mark" aria-hidden="true"><span class="orbit orbit-a"></span><span class="orbit orbit-b"></span><span class="core"></span></div>
           <h1 class="logo-title">AFTERMATH</h1>
           <p class="logo-sub">THE WORLD BETRAYS YOU</p>
-          <p class="logo-studio">SAKKA LABS <span class="dot">/</span> PROTOTYPE 0.3</p>
+          <p class="logo-studio">SAKKA LABS <span class="dot">/</span> PROTOTYPE 0.4</p>
         </header>
 
         <div class="menu-view is-active" data-view="main">
