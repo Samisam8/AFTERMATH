@@ -10,7 +10,7 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
 
 - **Game:** AFTERMATH – THE WORLD BETRAYS YOU
 - **Studio:** SAKKA LABS
-- **Milestone:** Prototype 0.3 (single-player, no monetization, no multiplayer)
+- **Milestone:** Prototype 0.4 — BETRAYAL EXPANSION (single-player, no monetization, no multiplayer)
 - **Genre:** 2D side-view hybrid platformer in the browser, visually 2D, rendered with Three.js and an orthographic camera. **Always shown in landscape**: native landscape when the device is landscape, virtual landscape (the whole interface rotated 90°) when it is portrait, since 0.3.
 - **Core mechanic:** the player creates **echoes** of their own past movements. Echoes replay those recorded paths and interact with the world (platforms, switches, triggers, energy devices, resonance chains).
 - **Pillars:**
@@ -31,10 +31,16 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
 - **Echo colors:** Echo 1 cyan, Echo 2 purple, Echo 3 orange. Maximum three active echoes.
 - **Movement feel:** responsive, no input lag, no excessive sliding, fixed-timestep physics. Jump buffering, coyote time, variable jump height. Double jump, gravity, ground detection, wall collision, landing effects, death and respawn.
 - **Echo system:** real gameplay objects, not decorative ghosts. EchoRecorder records position, rotation, velocity, grounded state, jump state and interaction events at a fixed interval. EchoPlayback replays deterministically from recorded data and recorded interaction events (no drift from physics differences). EchoManager owns the three timelines, shows creation feedback and removes finished echoes.
-- **Traps (exactly four types in 0.1):** FakeFloor (delayed collapse after subtle warning), MovingWall (predictable horizontal or vertical movement, never a permanent trap), PhantomPlatform (solid-looking, becomes intangible under readable conditions), GravityTrap (temporary reverse gravity with clear warning, safe restore). Each trap is its own module and configured from level data.
+- **Traps (exactly four modules, extended in 0.4):** FakeFloor (collapsing floor: configurable delay, warning, collapse, respawn option), MovingWall (betrayal wall: patrol, or one-shot blocker / pop wall with telegraph and trigger), PhantomPlatform (periodic, contact or proximity activation, discovery cue), GravityTrap (zone, proximity or director-armed reversal with clear warning and safe restore). Each trap is its own module and configured from level data.
 - **Resonance:** triggered by two echoes intersecting, echoes activating linked switches, or energy devices activated in sequence. Energy meter, activation pulse, particles, combo counter, multipliers Double x2, Triple x3, Mega x5, Ultra x8. Multipliers are score only.
-- **Troll Director:** rule-based, watches repeated jumps, repeated movement patterns, echo usage, trap failures and time spent in an area; selects predefined level events. Never causes unavoidable deaths, never removes every safe route, never escalates difficulty continuously, never repeats the same trick, respects each stage's designed difficulty, deterministic where tests need it.
-- **Stages (five, each intentionally different, modular JS or JSON data):**
+- **Troll Director:** rule-based, watches repeated jumps, repeated movement patterns, echo usage, trap failures, trap avoidance and time spent in an area; selects predefined level events. Never causes unavoidable deaths, never removes every safe route, never escalates difficulty continuously, never repeats the same trick in an attempt or on the very next attempt, respects each stage's designed difficulty, deterministic where tests need it. Tutorial stages have no events; `?director=0` disables it for testing.
+- **Stages (ten since 0.4, each intentionally different, modular JS data):**
+  - 06 COLLAPSE — collapsing floors with different fuses, no Director.
+  - 07 THE WALL — patrol wall, telegraph, blocker wall that closes the gap behind, pop wall ahead, no Director events beyond small hints.
+  - 08 PHANTOM — periodic, contact and proximity phantom platforms, no Director.
+  - 09 GRAVITY — zone and proximity gravity plates, plus a director-armed sleeper plate.
+  - 10 BETRAYAL — all four trap types plus the echo-held plate and switch door.
+  The original five remain:
   - 01 AWAKENING — movement, jumping, double jump, basic platforms, exit portal, no hard traps.
   - 02 FIRST BETRAYAL — fake floors, warning indicators, safe retry.
   - 03 THE ECHO — record movement, create an echo, press a switch with it, open a locked door.
@@ -55,7 +61,7 @@ src/core/{Game,SceneManager,Camera,InputManager,GameState,EventBus,Visuals}.js
 src/player/{Player,Movement,Abilities}.js
 src/physics/{Physics2D,Collision,CollisionLayers}.js
 src/echo/{EchoRecorder,EchoPlayback,EchoManager}.js
-src/world/{LevelManager,Platform,WorldEvents,ExitPortal}.js
+src/world/{LevelManager,Platform,WorldEvents,ExitPortal}.js   (+ levels/stage06..stage10.js since 0.4)
 src/traps/{TrapManager,FakeFloor,MovingWall,PhantomPlatform,GravityTrap}.js
 src/resonance/{ResonanceManager,ChainReaction}.js
 src/director/TrollDirector.js
@@ -63,7 +69,7 @@ src/progression/{SaveManager,ScoreManager}.js
 src/ui/{MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls,ViewportGate}.js
 src/audio/AudioManager.js
 styles/{main,menu,game}.css
-docs/{GDD,TECHNICAL_SPEC,ROADMAP,TESTING,BRIEF}.md
+docs/{GDD,TECHNICAL_SPEC,ROADMAP,TESTING,TESTING-v01,TESTING-v02,TESTING-v03,BRIEF}.md
 ```
 
 Rules:
@@ -126,9 +132,11 @@ Whenever a technical or design decision changes, update in the same change:
 
 If a feature is too complex for the current milestone, ship a working minimal version and document the limitation honestly in `docs/ROADMAP.md` and `README.md`.
 
-## 8. Current milestone definition of done (Prototype 0.3)
+## 8. Current milestone definition of done (Prototype 0.4 — BETRAYAL EXPANSION)
 
-Always show a virtual landscape: the v0.2 rotate-device overlay and portrait pause are removed; in portrait the whole interface is rotated 90°, uses the full screen, keeps the canvas, HUD, menus, tutorial and touch controls inside the rotated area, and keeps touch input accurate. Echo experience finished: obvious recording (REC label), distinct playback (number tag), clear plate/switch cue, short pictogram tutorial, practical stage 03 example. Mobile controls comfortable without overlap, simultaneous move + jump, Echo/RESO distinct. Light polish with better jump/land/echo/plate feedback and a small chime. Production build succeeds; all tests in `docs/TESTING.md` recorded honestly; the six documents (`README`, `GDD`, `TECHNICAL_SPEC`, `TESTING`, `ROADMAP`, `AGENTS`) updated; final report delivered. All 0.1 and 0.2 criteria (five stages, echoes, traps, Resonance, Director, UI, saves, touch rework, echo clarity) still hold.
+All four trap modules extended without duplication (collapsing-floor options, betrayal-wall one-shot/telegraph/trigger, phantom proximity/contact with discovery cue, gravity proximity/director/echo trigger); the Troll Director observes trap avoidance, avoids repeating a surprise on the next attempt and can be disabled per stage or with `?director=0`; five new stages (06–10) teach each trap alone and combine all four with the Echo in the finale; distinct warning/trigger sounds and visual cues; movement, physics, virtual landscape, audio and existing systems preserved; no new dependency. Production build (`npm run build`) succeeds; `qa/v04.mjs` (76 / 76) and the stage 06–10 bot playthrough pass on the production build, including portrait virtual-landscape checks; regressions recorded honestly in `docs/TESTING.md`; the six documents (`README`, `GDD`, `TECHNICAL_SPEC`, `TESTING`, `ROADMAP`, `AGENTS`) updated; final report delivered. All 0.1–0.3 criteria (five original stages, echoes, traps, Resonance, Director, UI, saves, virtual landscape, echo clarity) still hold.
+
+(Prototype 0.3 definition of done, now history: virtual landscape always on, echo experience finished, mobile controls comfortable, light polish, production build and tests, six documents updated.)
 
 ---
 
@@ -178,3 +186,20 @@ Sections 1–10 stay as history. This appendix records the v0.3 decisions (virtu
 - **Touch sizes (updated).** Left / Right 76 px, JUMP 96 px, ECHO 76 px, RESO 68 px (raised 28 px); `@container (max-height: 470px)`: 68 / 88 / 68 / 60 (raised 22); `@container (max-width: 600px)`: 60 / 78 / 62 / 58 (raised 18). Minimum target 54 px.
 - **Version and QA hooks.** Version labels read 0.3.0 (`package.json`, `src/main.js`, `MainMenu.js`). `aftermath.viewport` = `{ portrait, virtual, width, height, lockState, refresh }`; `aftermath.player.recLabel.visible`; `echo.tag`, `echo.colorIndex`, `echo.holding`, `echo.done`; `body.dataset.layout`. URL parameters unchanged.
 - **Testing tools.** The Playwright-based QA scripts (`qa/v03.mjs`, `qa/play.mjs`) stay git-ignored and local; results are recorded in `docs/TESTING.md` (104 / 104 checks on the production build, five-stage bot cleared).
+---
+
+## 12. Recorded implementation decisions (Prototype 0.4 — BETRAYAL EXPANSION)
+
+Sections 1–11 stay as history. This appendix records the v0.4 decisions. Movement numbers, physics, echo timeline, Resonance rules, save format (`aftermath.save.v1`), virtual landscape and the five original stage layouts are unchanged. Version labels read 0.4.0 / PROTOTYPE 0.4.
+
+- **No new trap modules.** The four modules were extended; every new field is optional so 0.1–0.3 stage data behaves exactly as before. `TrapManager.arm(id)` calls `arm()` first, then `activate()`; all four modules now answer the Director (`MovingWall.arm()` and `GravityTrap.arm()` were added).
+- **FakeFloor (collapsing floor).** `respawn: false | 0` keeps the floor gone until retry (`timer = Infinity`). Warning adds growing cracks (`cracks.scale.y` 0.55 → 1) and pooled embers every 0.09 s. Kill rule unchanged: only a player still standing on it at collapse dies.
+- **MovingWall (betrayal wall).** `oneShot`, `telegraph` (default 0.45 s), `hold` (default Infinity; `null` also means Infinity), `singleUse`, `trigger` (`{ type: 'line', x, dir? }` or `{ type: 'proximity', dist }`). States: `idle → telegraph → active → hold → returning → done|idle`. One-shot walls park at `s = 0`; sweep time = `clamp(period/2 − pause, 0.2, 4)`. Patrol walls keep the old code path but `activate()/arm()` now go through the telegraph. A rail line marks the path of every one-shot wall. `adjustTiming` changes the telegraph for one-shot walls, the period for patrol walls. State fields `state`, `armed`, `active`, `s` are the QA hooks.
+- **PhantomPlatform.** `mode: 'proximity'` with `range` (3.0), `rearm` (1.0); `'contact'` is an alias of `'stand'`. Every transition into `warn` emits `trap:warning { trap, id, x, y, delay, mode }`; `_setState` sets `discovered = true`. Discovery adds faint dashed ticks + a warmer strip while solid; it survives `reset()` but a respawn rebuilds the level, so it is per attempt. `body.solid = state !== 'ghost'` always.
+- **GravityTrap.** `trigger: 'zone' | 'proximity' | 'director'`, `radius` (3.2), `echoTrigger` (false). `this.body = this.zone` (uniform Director fairness checks). `director` zones start unarmed and never auto re-arm; `arm()` arms them once. Echo bodies may trigger the zone only with `echoTrigger`.
+- **Troll Director.** New stat `trapAvoids` / `trapAvoidsByType` (close to a warning trap within 2.6 units, then away alive), condition `trapAvoidance { trap?, count?, area? }`; `lastFiredAttempt` + `repeatGap` (default 1 = not on the next attempt); optional `attemptMin` / `attemptMax`; `setDisabled(flag)`; safety: `armTrap` needs a grounded player, a resting trap (`solid` / `idle`) and a 1.6-unit margin, `activatePlatform` (trap) needs a grounded player, a resting trap and a 2.0-unit margin. `trapAccess` gains `list()`. Events fired on a trap id also tag `lastFiredAttempt`.
+- **Game / events.** `?director=0` (or `off`) disables the Director for all stages. `trap:triggered` shakes 0.30 / 0.34 s for fake floors and walls (0.20 for others); `trap:warning` on a wall telegraph punches zoom by 0.008. `AudioManager` switches warning/trigger sounds on `event.trap` (crack + creak / crumble for fakeFloor, servo rumble / thud for movingWall, falling shimmer / whoosh for phantomPlatform; gravity keeps its own sounds).
+- **Stages and progression.** `stage06.js` … `stage10.js` added to `STAGES`; `STAGE_COUNT` is 10. `SaveManager.TOTAL_STAGES = 10` (unlocked clamps to 10; existing saves migrate with the same fields). `ResultsScreen` finale line now says ALL TEN STAGES. Tutorial stages 06 and 08 have no `director` block.
+- **Numbers worth remembering.** Stage 07: mw1 = stage 04 mw1 numbers (x 18.5); mw2 blocker x 24.6, w 1.2, h 5, range 2.5, period 1.4, pause 0.1, line 29.5, telegraph 0.5, `hold: null`; mw3 pop wall x 36.5, w 1.0, h 4.2, range 2.1, period 1.8, pause 0, line 29.5, telegraph 0.6, hold 2.0. Stage 08 pp3: x 46–50.5, range 3.0, delay 0.6, ghost 1.4, rearm 1.6 (raised from 0.5 / 1.3 after the first bot run proved the window too tight in software rendering). Stage 09 gt3: x 25.5, trigger director, duration 2.2. Gravity ceilings: stage 09 ceiling1 top 8.0 (underside 5.6, ceiling walk y = 5.18), ceiling2 x 38–56; floor G2 37–68. Stage 10 ceiling x 50.5–64 top 8.2; floor G3 50–80.
+- **Physics convention reminder.** Platform `top` is the TOP surface and the body grows downward (`top − h … top`); gravity traps and gates use `top` = floor level and `h` = height upward. The inverted player walks on a ceiling's underside (`top − h − 0.42`), not on its top.
+- **QA tools.** `qa/v04.mjs` (76 checks) and `qa/v04play.mjs` (stages 06–10 bot) are local and git-ignored like the other QA scripts; results are in `docs/TESTING.md` §24–31. Older test records moved to `docs/TESTING-v01.md`, `docs/TESTING-v02.md` and `docs/TESTING-v03.md`.
