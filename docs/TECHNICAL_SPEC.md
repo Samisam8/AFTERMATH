@@ -1,4 +1,6 @@
-# AFTERMATH – THE WORLD BETRAYS YOU · Technical Specification (Prototype 0.3)
+# AFTERMATH – THE WORLD BETRAYS YOU · Technical Specification (Prototype 0.4 — BETRAYAL EXPANSION)
+
+Sections 1–13 describe the v0.3 architecture and still apply; section 14 records what changed in 0.4.
 
 ## 1. Overview
 
@@ -41,9 +43,12 @@ Runtime dependencies: `three`. Dev dependency: `vite`. No other packages.
 | | `world/WorldEvents.js` | switches, groups, gates, devices, Receivers, portal |
 | | `world/Switch.js`, `world/EnergyDevice.js`, `world/ResonanceNode.js`, `world/Gate.js`, `world/ExitPortal.js` | individual actors |
 | | `world/Background.js` | parallax grid, glow blobs, dust, drifting shapes |
-| | `world/levels/*.js` | stage data (five stages + index) |
+| | `world/levels/*.js` | stage data (ten stages + index) |
 | Traps | `traps/TrapManager.js` | creates traps, `get(id)`, `arm(id)`, `adjustTiming(id, opts)`, reset, dispose |
-| | `traps/FakeFloor.js`, `traps/MovingWall.js`, `traps/PhantomPlatform.js`, `traps/GravityTrap.js` | the four trap types |
+| | `traps/FakeFloor.js` | collapsing floor: warning (delay), collapse, respawn option, embers and growing cracks |
+| | `traps/MovingWall.js` | patrol wall plus one-shot blocker / pop wall with telegraph, trigger, hold and travel rail |
+| | `traps/PhantomPlatform.js` | periodic, contact (`stand`) and proximity modes, discovery ticks, re-arm |
+| | `traps/GravityTrap.js` | gravity reversal zone: `zone` / `proximity` / `director` trigger, optional echo trigger |
 | Resonance | `resonance/ResonanceManager.js` | energy, combo, tiers, triggers, score and energy hooks |
 | | `resonance/ChainReaction.js` | pulses, ring growth, node hits, link relay |
 | Director | `director/TrollDirector.js` | rule-based observation and stage-listed events |
@@ -124,7 +129,9 @@ When `cooldown <= 0`, the player is alive and `firedCount < maxEvents`, events a
 
 `load(stage)` (new stage run) clears stats. `resetAttempt()` (respawn) clears used tricks, fired list, pacing, area timers and idle jumps, keeps `deaths` and `trapFailures`, and sets a 1.2 s respawn cooldown. No randomness is used anywhere.
 
-`Game` passes `trapAccess = { get(id), arm(id) }` that always resolves against the current `LevelManager.traps`, because the trap manager is rebuilt on every stage load.
+`Game` passes `trapAccess = { get(id), arm(id), list() }` that always resolves against the current `LevelManager.traps`, because the trap manager is rebuilt on every stage load.
+
+**Director in 0.4.** `_trackAvoidance()` walks every trap each step: while a trap is in a warning state (`warning` / `warn` / `telegraph`) and the player is within 2.6 units of its box, the trap id is stored in `threats`; when the player then leaves that radius alive, `stats.trapAvoids` and `stats.trapAvoidsByType[trap.type]` increase. Condition type `trapAvoidance { trap?, count?, area? }` reads them. `lastFiredAttempt` (Map id -> attempt) records on which attempt an event last fired; `_repeatAllowed()` skips an event while `attempt - lastFiredAttempt < = repeatGap` (default 1, so never on the next attempt), and `_attemptAllowed()` applies optional `attemptMin` / `attemptMax`. `setDisabled(flag)` is the global off switch used by `?director=0`. Safety checks use `trap.body || trap.zone` (gravity traps alias `body` to `zone`), require a resting state (`solid` / `idle`) for `armTrap` and `activatePlatform` (trap), a grounded player, and a safety margin (1.6 units for `armTrap`, 2.0 for `activatePlatform`).
 
 ## 9. Save data
 
@@ -133,7 +140,7 @@ LocalStorage key `aftermath.save.v1`:
 ```json
 {
   "version": 1,
-  "unlocked": 1,
+  "unlocked": 1,  // 1..10 (TOTAL_STAGES = 10 since 0.4)
   "completed": { "01": true },
   "stages": { "01": { "completed": true, "bestScore": 700, "bestTime": 7.9, "stars": 3, "deaths": 0, "maxCombo": 0 } },
   "settings": { "sfx": true, "master": 0.8, "screenShake": true, "particles": true },
@@ -145,7 +152,7 @@ LocalStorage key `aftermath.save.v1`:
 
 ## 10. Audio
 
-`AudioManager` creates the `AudioContext` lazily on the first `pointerdown` or `keydown` (`unlock()`), so nothing plays before a user gesture. Sounds are generated with oscillators, gain envelopes and a cached noise buffer: jump, double jump, land, echo create, echo blip, echo end, switch, device charge, gate, pulse, node hit, fake-floor warning and collapse, phantom warning, gravity warning, gravity flip and restore, death, completion, tutorial-done chime, UI click, denied pulse. All are connected through one master gain (`master`, 0–1) and muted by the SOUND toggle (`sfx`). Settings changes are applied live and persisted.
+`AudioManager` creates the `AudioContext` lazily on the first `pointerdown` or `keydown` (`unlock()`), so nothing plays before a user gesture. Sounds are generated with oscillators, gain envelopes and a cached noise buffer: jump, double jump, land, echo create, echo blip, echo end, switch, device charge, gate, pulse, node hit, fake-floor warning and collapse, wall telegraph (servo rumble) and firewall trigger (thud), phantom warning and fade, gravity warning, gravity flip and restore, death, completion, tutorial-done chime, UI click, denied pulse. Since 0.4 `trap:warning` and `trap:triggered` carry the trap type and `AudioManager` switches the sound on `event.trap` (fakeFloor / movingWall / phantomPlatform; anything else uses the old default). All are connected through one master gain (`master`, 0–1) and muted by the SOUND toggle (`sfx`). Settings changes are applied live and persisted.
 
 ## 10.1 Virtual landscape and ViewportGate (v0.3)
 
@@ -177,14 +184,71 @@ A stage may define `tutorial: { title, done, steps: [{ check, icon, text }] }`. 
 - Particles are a single pooled `Points` object (800 particles); trails, bursts and shards reuse the pool.
 - Echoes, rings and particles are removed when finished; stage unload disposes every geometry and material and clears the physics world. Label sprites share cached canvas textures, so the v0.3 labels add no per-frame allocations.
 - No per-frame allocations in the hot loops beyond small sensor arrays reused per step (`_playerBodies`, scratch array in `WorldEvents`).
+- v0.4 adds no per-frame allocations: the new trap state machines are plain fields, the telegraph/discovery visuals reuse geometry built in each trap's constructor, and collapsing-floor embers use the existing pooled particle system. One-shot walls add one two-point `THREE.Line` rail each.
 
 ## 12. QA hooks
 
 - `window.aftermath` is the `Game` instance (used by the automated tests in `docs/TESTING.md`). `aftermath.viewport` exposes `portrait`, `virtual`, `width`, `height`, `lockState`, `refresh()`; `aftermath.hud.tutStep` exposes the tutorial progress; `aftermath.player.recording`, `aftermath.player.recGroup.visible` and `aftermath.player.recLabel.visible` expose the recording mark; each echo exposes `tag`, `colorIndex`, `holding`, `done`. `document.body.classList.contains('virtual-landscape')` and `document.body.dataset.layout` (`virtual` / `native`) show the active layout.
-- URL parameters: `?stage=1..5` starts that stage directly; `?menu=levels` or `?menu=settings` opens that menu view; `?touch=1` / `?touch=0` forces touch mode on or off.
+- URL parameters: `?stage=1..10` starts that stage directly; `?menu=levels` or `?menu=settings` opens that menu view; `?touch=1` / `?touch=0` forces touch mode on or off; `?director=0` (or `off`) disables the Troll Director for every stage.
+- `aftermath.director` exposes `enabled`, `events`, `attempt`, `fired`, `firedCount`, `repeatGap`, `stats` (`trapAvoids`, `trapAvoidsByType`, `trapFailures`, `deaths`, ...) and `setDisabled(flag)`. Trap instances expose `state`, `armed`, `active`, `s` (moving wall sweep 0..1), `cycleT`, `discovered`, `proxArmed`, `rearmT` for QA.
 - `InputManager.setVirtual(action, bool)` is the same entry point the touch buttons use, so scripted input exercises the real gameplay path.
 
 ## 13. Build and deployment
 
 - `vite.config.js`: `base: './'`, output `dist/`.
 - `.github/workflows/deploy.yml`: on push to `main` (or manual dispatch) → `npm ci`, `npm run build`, `actions/configure-pages`, `actions/upload-pages-artifact` (`dist/`), `actions/deploy-pages`. Permissions: `contents: read`, `pages: write`, `id-token: write`. Pages source must be set to **GitHub Actions**.
+
+## 14. Betrayal Expansion (v0.4)
+
+Version 0.4.0. No new dependency, no new trap module, no change to movement, physics, echo timeline, Resonance rules or virtual landscape. The five new stages are plain data files (`stage06.js` … `stage10.js`) registered in `world/levels/index.js`; `SaveManager.TOTAL_STAGES` is now 10 and `ResultsScreen` shows its finale line after stage 10.
+
+### 14.1 FakeFloor (collapsing floor)
+
+- Data: `{ id, x, top, w, h, delay = 0.5, lethal = true, dormant = false, respawn = 1.7 }`. New: `respawn: false` (or `0`) makes `respawnEnabled = false`: after the fall animation the floor stays `gone` with `timer = Infinity` until `reset()` on a retry.
+- States: `solid` → `warning` (`delay` s) → `collapsing` (body `solid = false`; `FALL_TIME = 0.85` s) → `gone` (`respawn` s) → `solid`. The kill check stays: the player dies only if `p.body.ground === this.body` at the moment of collapse, so leaving the floor in time is always safe.
+- Warning visuals: the strip blinks red, the slab shakes, `cracks.scale.y` grows from 0.55 to 1 with the warning progress, and one ember particle is emitted every 0.09 s from the surface through the shared pooled `Particles`. Events: `trap:warning { trap: 'fakeFloor', id, x, y, delay }`, `trap:triggered`, `trap:reset`.
+- `adjustTiming` still clamps the fuse to 0.25–1.1 s.
+
+### 14.2 MovingWall (betrayal wall)
+
+- Data additions: `oneShot = false`, `telegraph = 0.45`, `hold = Infinity`, `singleUse = true`, `trigger = { type: 'line', x, dir? } | { type: 'proximity', dist }`.
+- Patrol walls (`oneShot` false) use exactly the 0.1–0.3 code path: `active = !dormant`, `_computeS(dt)` smoothstep sweep, `_applyPosition` pushes the player and crushes only if both pushes are blocked. `activate()` and `arm()` both call `_startTelegraph()`; when `dormant` is set the wall stands still until armed, and now shows a telegraph before it moves.
+- One-shot walls start parked at `s = 0` (centre − range), `state = 'idle'`, `active = false`, `armed = false`. `updateKinematics` runs the state machine:
+  - `idle`: if `triggerArmed` and the trigger is met (line: player on the given side; proximity: player within `dist` horizontally and `dist + 2.5` vertically), call `_startTelegraph()`.
+  - `telegraph` (`telegraphTime` s): body does not move; `update()` flashes the outline and chevrons amber/red and shakes the sprite around the body. Emits `trap:armed` and `trap:warning { trap: 'movingWall', telegraph: true, delay }`.
+  - `active`: `s = smoothstep(sweepT / sweepTime)` with `sweepTime = clamp(period / 2 - pause, 0.2, 4)`. At `s = 1` it enters `hold` for `hold` seconds (`Infinity` = permanent blocker; set via `hold: Infinity` default or `hold: null`), or with `hold: 0` goes straight to `returning`.
+  - `returning`: `s = 1 - smoothstep(...)`. At `s = 0` the wall parks, `active = false`, `armed = false`, `state = singleUse ? 'done' : 'idle'`.
+- Teleports are never used for the push: the same `_pushBody` runs on every moving step, so a rising wall lifts the player onto its top or pushes them sideways; a closing wall cannot kill without both sides being blocked by other geometry. A thin orange `Line` rail spans the full travel path at z = 0.6 for every one-shot wall.
+- `adjustTiming` on a one-shot wall stretches its telegraph (0.25–1.4 s); on a patrol wall it changes the period as before. `reset()` restores parked/idle state and `triggerArmed = true`.
+
+### 14.3 PhantomPlatform (phantom platform)
+
+- Data additions: `mode: 'proximity'`, `range = 3.0`, `rearm = 1.0` (`mode: 'contact'` is accepted as an alias of `'stand'`).
+- `proximity` loop: `_near(range)` tests the player's horizontal distance from the platform edge and a vertical band of 4.5 units. While `solid` and near, a ready platform (`proxArmed`) enters `warn` for `delay` s; `warn` → `ghost` for `ghost` s; `ghost` → `solid` once the player no longer overlaps (`rearmT = rearm`); the timer counts down only while the player stays near, and reaching zero sets `proxArmed = true` again. Leaving the range resets `proxArmed = true` at once.
+- `_setState(next, warnDelay)` now emits `trap:warning { trap, id, x, y, delay, mode }` for every transition into `warn` (periodic, stand and proximity), sets `discovered = true` on `warn` and `ghost`, and keeps the physics body in sync (`body.solid = next !== 'ghost'`).
+- `_updateVisual`: after discovery the dashed `ghostTicks` line stays visible (`ghostTicks.visible = ghostOp > 0.004`, opacity 0.11 ± 0.05 while solid) and the strip is slightly brighter, so a phantom platform can be recognised on the next visit. `discovered` survives `reset()`; a respawn rebuilds the level through `LevelManager.load()`, so it is per attempt.
+
+### 14.4 GravityTrap (gravity betrayal)
+
+- Data additions: `trigger = 'zone' | 'proximity' | 'director'`, `radius = 3.2`, `echoTrigger = false`. `this.body = this.zone` so the Director's fairness code can use the zone box uniformly.
+- `triggered` = zone/proximity overlap by the player (proximity expands the zone by `radius`), or an echo body overlapping the zone when `echoTrigger` is on. `idle` starts the sequence when `armed && triggered && gravitySign > 0`.
+- `armed` starts `true` for `zone` and `proximity` and `false` for `director`; it is re-armed when the player is no longer triggering, except for `director` zones, which `arm()` sets once (the next contact consumes it). `arm()` emits `trap:armed`. The existing `warning → active → cooldown → idle` sequence, `affectEchoes` sleep option, gravity restore and jump reset are unchanged.
+
+### 14.5 Game, traps and events (0.4)
+
+- `Game.init` reads `?director=0|off` and calls `director.setDisabled(true)`.
+- `Game` shakes harder on `trap:triggered` for fake floors and walls (0.30 / 0.34 s) and gives a wall telegraph a small zoom punch on `trap:warning` (0.008). `trap:warning` / `trap:triggered` consumers (`AudioManager`) receive `event.trap`.
+- `TrapManager` is unchanged apart from docs: `arm(id)` calls `arm()` first, then `activate()`, so all four modules answer the Director.
+- All trap state machines allocate nothing per step; the only new geometry is the optional rail line for one-shot walls (created and disposed with the trap).
+
+### 14.6 Stages added (data)
+
+| Stage | Traps (ids) | Director | Echo |
+| --- | --- | --- | --- |
+| 06 COLLAPSE | fakeFloor f1 (10–14.5, 1.0 s), f2 (14.5–19, 0.75 s), f3 (27–30.5, 0.65 s), f4 (30.5–34, 0.9 s), f5 (42–46, 0.85 s) | none | off |
+| 07 THE WALL | movingWall mw1 (patrol x 18.5, y 2.1, range 2, period 3.8, pause 0.9), mw2 (blocker, x 24.6, h 5, range 2.5, line 29.5, telegraph 0.5, permanent), mw3 (pop, x 36.5, h 4.2, range 2.1, line 29.5, telegraph 0.6, hold 2.0) | 3 events, max 2 | off |
+| 08 PHANTOM | phantomPlatform pp1 (18–23.5, periodic 2.8 / 1.0), pp2 (32–36.5, stand, delay 0.9, ghost 1.5), pp3 (46–50.5, proximity, range 3, delay 0.6, ghost 1.4, rearm 1.6) | none | off |
+| 09 GRAVITY | gravityTrap gt1 (x 17, zone, duration 2.6), gt2 (x 44, proximity, radius 3.2, duration 2.4), gt3 (x 25.5, director, duration 2.2) | 1 event (`arm-gravity`), max 1 | off |
+| 10 BETRAYAL | fakeFloor f1, f2, f3; phantomPlatform pp1 (periodic 2.8 / 1.1); gravityTrap gt1 (zone, duration 2.4); plate s1 + switch gate d1 (stayOpen 0.45) | 4 events, max 3 | on |
+
+Floors under gravity sections are longer than the ceilings above them (stage 09: G2 37–68, ceiling2 38–56; stage 10: G3 50–80, ceiling 50.5–64) so a player who keeps running on the ceiling is still over safe ground when gravity restores. Kill plane and bounds are unchanged in style (`killY: -4.6`).
