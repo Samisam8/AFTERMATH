@@ -77,7 +77,7 @@ src/director/TrollDirector.js
 src/progression/{SaveManager,ScoreManager}.js
 src/audio/AudioManager.js
 src/ui/{dom,settingsUI,MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls,ViewportGate}.js
-docs/{BRIEF,GDD,TECHNICAL_SPEC,ROADMAP,TESTING}.md
+docs/{BRIEF,GDD,TECHNICAL_SPEC,ROADMAP,TESTING,TESTING-v01,TESTING-v02,TESTING-v03}.md
 ```
 
 ## Documentation
@@ -87,7 +87,8 @@ docs/{BRIEF,GDD,TECHNICAL_SPEC,ROADMAP,TESTING}.md
 - [`docs/GDD.md`](docs/GDD.md) — game design: rules, numbers, stages, solutions, scoring, UI.
 - [`docs/TECHNICAL_SPEC.md`](docs/TECHNICAL_SPEC.md) — architecture, virtual landscape, physics, echo timeline, Resonance chain, Director, save format, rendering.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — what each prototype delivers, what it does not, and what comes next.
-- [`docs/TESTING.md`](docs/TESTING.md) — every test actually run, its result, bugs found and fixed, known issues.
+- [`docs/TESTING.md`](docs/TESTING.md) — every test actually run for 0.4, its result, bugs found and fixed, known issues.
+- [`docs/TESTING-v03.md`](docs/TESTING-v03.md), [`docs/TESTING-v02.md`](docs/TESTING-v02.md), [`docs/TESTING-v01.md`](docs/TESTING-v01.md) — test records of the earlier prototypes, kept as history.
 
 ## Known limitations (0.4)
 
