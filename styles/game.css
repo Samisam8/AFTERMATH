@@ -1,6 +1,6 @@
 /* =====================================================================
    game.css — HUD, hints/toasts, pause, death & results screens,
-              touch controls, rotation hint
+              touch controls, tutorial pictograms
    ===================================================================== */
 
 /* ------------------------------------------------------------- HUD */
@@ -258,7 +258,7 @@
   position: absolute;
   left: calc(14px + var(--safe-left));
   top: calc(64px + var(--safe-top));
-  width: min(300px, 34vw);
+  width: min(300px, 34cqw);
   padding: 12px 14px 11px;
   border-radius: 14px;
   border: 1px solid rgba(168, 85, 247, 0.55);
@@ -439,7 +439,7 @@
   position: absolute;
   left: 50%;
   bottom: calc(24px + var(--safe-bottom));
-  max-width: min(680px, 88vw);
+  max-width: min(680px, 88cqw);
   padding: 10px 18px;
   border-radius: 12px;
   border: 1px solid rgba(39, 229, 255, 0.22);
@@ -469,7 +469,7 @@
   position: absolute;
   left: 50%;
   top: 21%;
-  max-width: 90vw;
+  max-width: 90cqw;
   padding: 8px 18px;
   border-radius: 999px;
   border: 1px solid rgba(39, 229, 255, 0.5);
@@ -530,7 +530,7 @@
 }
 
 .hud-toast.tone-orange {
-  max-width: min(80vw, 560px);
+  max-width: min(80cqw, 560px);
   border-radius: 14px;
   border-color: rgba(255, 159, 67, 0.65);
   color: #ffc38a;
@@ -543,7 +543,7 @@
 /* ------------------------------------------------------------- landscape HUD breakpoints
    Below ~1100 px the full HUD bar (stage name + timer included) no longer fits,
    so the stage name and the timer chip are dropped first. */
-@media (max-width: 1100px) {
+@container (max-width: 1100px) {
   .hud-stage-name,
   .hud-time {
     display: none;
@@ -566,7 +566,7 @@
 
 /* Below 720 px width (landscape phones) the echo recorder meter and label are
    dropped so the HUD bar always fits without pushing the pause button off screen. */
-@media (max-width: 720px) {
+@container (max-width: 720px) {
   .hud-chip.hud-echoes .rec-meter,
   .hud-chip.hud-echoes .rec-label {
     display: none;
@@ -598,7 +598,7 @@
 /* ------------------------------------------------------------- pause */
 
 .pause-panel {
-  width: min(480px, 94vw);
+  width: min(480px, 94cqw);
 }
 
 .mini-stats {
@@ -653,7 +653,7 @@
 
 .death-panel,
 .results-panel {
-  width: min(620px, 94vw);
+  width: min(620px, 94cqw);
 }
 
 .death-glyph {
@@ -837,9 +837,10 @@
 }
 
 /* ------------------------------------------------------------- touch controls
-   Landscape-only layout (v0.2). LEFT / RIGHT sit bottom-left. On the right,
-   RESO (small, orange, raised) / ECHO (purple) / JUMP (large, gold, right edge)
-   form a thumb arc with clear gaps, distinct colours, icons and labels. */
+   LEFT / RIGHT sit bottom-left. On the right, RESO (small, orange, raised) /
+   ECHO (purple) / JUMP (large, gold, right edge) form a thumb arc with clear
+   gaps, distinct colours, icons and labels. The same layout is used in native
+   and virtual landscape (the whole #app is rotated in portrait). */
 
 .touch-controls {
   position: absolute;
@@ -942,9 +943,9 @@ body.touch-mode[data-state='dying'] .touch-controls {
 }
 
 .touch-reso {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 30px; /* raised left of ECHO: thumb arc, never overlapping */
+  width: 68px;
+  height: 68px;
+  margin-bottom: 28px; /* raised left of ECHO: thumb arc, never overlapping */
   border-color: rgba(255, 159, 67, 0.8);
   background: radial-gradient(circle at 50% 32%, rgba(70, 40, 16, 0.84), rgba(18, 11, 8, 0.78));
   color: #ffc28a;
@@ -1039,12 +1040,12 @@ body.touch-mode[data-state='dying'] .touch-controls {
 
 body.touch-mode .hud-hint {
   bottom: calc(112px + var(--safe-bottom));
-  max-width: min(560px, 62vw);
+  max-width: min(560px, 62cqw);
   font-size: 13px;
 }
 
 /* Compact landscape phones (about 360-430 px tall). Targets stay >= 54 px. */
-@media (max-height: 470px) {
+@container (max-height: 470px) {
   .touch-btn {
     width: 66px;
     height: 66px;
@@ -1062,9 +1063,9 @@ body.touch-mode .hud-hint {
   }
 
   .touch-reso {
-    width: 56px;
-    height: 56px;
-    margin-bottom: 24px;
+    width: 60px;
+    height: 60px;
+    margin-bottom: 22px;
   }
 
   .touch-left,
@@ -1096,7 +1097,7 @@ body.touch-mode .hud-hint {
 
   .hud-tutorial {
     top: calc(56px + var(--safe-top));
-    width: min(270px, 36vw);
+    width: min(270px, 36cqw);
     padding: 9px 12px 9px;
   }
 
@@ -1147,7 +1148,7 @@ body.touch-mode .hud-hint {
 
 /* Very narrow landscape screens (e.g. 568 x 320): shrink the clusters so the
    left pad and the right buttons never touch. */
-@media (max-width: 600px) {
+@container (max-width: 600px) {
   .touch-left,
   .touch-right {
     width: 60px;
@@ -1170,9 +1171,9 @@ body.touch-mode .hud-hint {
   }
 
   .touch-reso {
-    width: 54px;
-    height: 54px;
-    margin-bottom: 20px;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 18px;
   }
 
   .touch-cluster,
@@ -1199,12 +1200,12 @@ body.touch-mode .hud-hint {
 
   body.touch-mode .hud-hint {
     bottom: calc(92px + var(--safe-bottom));
-    max-width: 58vw;
+    max-width: 58cqw;
     font-size: 11px;
   }
 
   .hud-tutorial {
-    width: min(230px, 34vw);
+    width: min(230px, 34cqw);
     top: calc(54px + var(--safe-top));
   }
 
@@ -1213,8 +1214,143 @@ body.touch-mode .hud-hint {
   }
 }
 
-@media (max-width: 380px) {
+@container (max-width: 380px) {
   .result-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ------------------------------------------------------------- tutorial pictogram (v0.3)
+   One small diagram under the tutorial text shows the step at a glance:
+   orb → plate (walk), orb → ECHO (call), echo → plate + door (hold), orb → door → portal (run). */
+
+.tut-pic {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  min-height: 22px;
+}
+
+.pic {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.pic-orb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px rgba(39, 229, 255, 0.8);
+}
+
+.pic-echo {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid var(--purple);
+  background: rgba(168, 85, 247, 0.16);
+  box-shadow: 0 0 8px rgba(168, 85, 247, 0.6);
+}
+
+.pic-echo::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: -4px 0 0 -3px;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid #f2e9ff;
+}
+
+.pic-arrow {
+  width: 14px;
+  height: 2px;
+  background: var(--muted);
+}
+
+.pic-arrow::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: -4px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid var(--muted);
+}
+
+.pic-plate {
+  width: 26px;
+  height: 7px;
+  border-radius: 3px;
+  border: 1.5px solid var(--cyan);
+  background: rgba(39, 229, 255, 0.12);
+}
+
+.pic-plate.on {
+  border-color: var(--gold);
+  background: var(--gold);
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.75);
+}
+
+.pic-door {
+  width: 9px;
+  height: 22px;
+  border-radius: 3px;
+  border: 1.5px solid var(--muted);
+  background: rgba(120, 140, 190, 0.14);
+}
+
+.pic-door.open {
+  border-color: var(--gold);
+  background: rgba(255, 209, 102, 0.1);
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.4);
+}
+
+.pic-press {
+  display: inline-grid;
+  place-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--purple);
+  background: rgba(168, 85, 247, 0.22);
+  color: #ecd9ff;
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.45);
+}
+
+.pic-portal {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid var(--gold);
+  background: radial-gradient(circle, rgba(255, 209, 102, 0.6), rgba(255, 209, 102, 0.05) 70%);
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.7);
+}
+
+@container (max-width: 600px) {
+  .tut-pic {
+    gap: 4px;
+    min-height: 18px;
+  }
+
+  .pic-plate {
+    width: 22px;
+  }
+
+  .pic-door {
+    height: 18px;
+  }
+
+  .pic-portal {
+    width: 17px;
+    height: 17px;
   }
 }
