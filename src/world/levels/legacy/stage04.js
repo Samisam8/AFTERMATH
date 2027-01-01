@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 04 FALSE PATH — moving walls, phantom platforms, a dormant fake floor that the

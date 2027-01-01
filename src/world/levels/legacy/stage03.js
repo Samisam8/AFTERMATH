@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 03 THE ECHO — record movement, create an echo, let it hold a switch, pass the

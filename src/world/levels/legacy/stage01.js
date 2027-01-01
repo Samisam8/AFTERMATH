@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 01 AWAKENING — movement, jumping, double jump, basic platforms, exit portal.

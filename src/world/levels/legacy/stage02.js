@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 02 FIRST BETRAYAL — fake floors with readable warnings and safe retry.

@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 05 RESONANCE — multiple echoes, linked switches, energy devices, a Resonance
