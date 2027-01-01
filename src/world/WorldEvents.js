@@ -3,6 +3,7 @@ import { Switch } from './Switch.js';
 import { EnergyDevice } from './EnergyDevice.js';
 import { Gate } from './Gate.js';
 import { ResonanceNode } from './ResonanceNode.js';
+import { DecoyExit } from './DecoyExit.js';
 
 /**
  * WorldEvents — connects everything that "reacts" in a stage:
@@ -25,6 +26,7 @@ export class WorldEvents {
     this.nodesById = new Map();
     this.gates = [];
     this.gatesById = new Map();
+    this.decoys = [];
     /** @type {Map<string,{switches:Switch[],gates:Gate[],cx:number,cy:number,wasPressed:boolean}>} */
     this.groups = new Map();
   }
@@ -59,6 +61,9 @@ export class WorldEvents {
       this.gatesById.set(gate.id, gate);
       if (gate.mode === 'switch' && this.groups.has(gate.groupName)) this.groups.get(gate.groupName).gates.push(gate);
     }
+
+    // Decoy exits (v0.3.1): golden rings that are not the exit.
+    for (const d of def.decoys || []) this.decoys.push(new DecoyExit(d, ctx));
 
     for (const d of def.devices || []) this.devices.push(new EnergyDevice(d, ctx));
 
@@ -109,7 +114,8 @@ export class WorldEvents {
     echoInteractions.length = 0;
     for (let i = 0; i < this.switches.length; i++) {
       const sw = this.switches[i];
-      const playerOn = this._anyIn(playerBodies, sw.zone);
+      // Echo-only plates ignore the real player's weight.
+      const playerOn = sw.onlyEcho ? false : this._anyIn(playerBodies, sw.zone);
       let echoIndex = -1;
       for (let e = 0; e < echoBodies.length; e++) {
         const b = echoBodies[e];
@@ -141,6 +147,15 @@ export class WorldEvents {
     }
     for (let i = 0; i < echoInteractions.length; i++) ctx.bus.emit('echo:interact', echoInteractions[i]);
 
+    // --- Trigger gates open for good once their source trap has fired -----
+    const traps = ctx.traps || null;
+    for (let i = 0; i < this.gates.length; i++) {
+      const gate = this.gates[i];
+      if (gate.mode !== 'trigger') continue;
+      const trap = traps && gate.source ? traps.get(gate.source) : null;
+      gate.request(!!(trap && (trap.state === 'active' || trap.firedOnce === true)), dt);
+    }
+
     // --- Signal gates count active resonance nodes ------------------------
     for (let i = 0; i < this.gates.length; i++) {
       const gate = this.gates[i];
@@ -169,6 +184,9 @@ export class WorldEvents {
     for (let i = 0; i < this.nodes.length; i++) this.nodes[i].update(dt, time);
     for (let i = 0; i < this.gates.length; i++) this.gates[i].update(dt, time);
 
+    // --- Decoy exits (a golden ring that is not the exit) -------------------
+    for (let i = 0; i < this.decoys.length; i++) this.decoys[i].update(dt, time, playerBodies);
+
     // --- Exit portal --------------------------------------------------------
     ctx.portal.update(dt, time, ctx.player, ctx.onComplete);
   }
@@ -178,6 +196,8 @@ export class WorldEvents {
     for (const d of this.devices) d.dispose();
     for (const n of this.nodes) n.dispose();
     for (const g of this.gates) g.dispose();
+    for (const d of this.decoys) d.dispose();
+    this.decoys.length = 0;
     this.switches.length = 0;
     this.devices.length = 0;
     this.nodes.length = 0;

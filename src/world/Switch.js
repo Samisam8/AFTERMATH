@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { roundedRectGeometry, roundedRectLineGeometry, clamp, COLORS, ECHO_COLORS } from '../core/Visuals.js';
+import { roundedRectGeometry, roundedRectLineGeometry, clamp, COLORS, ECHO_COLORS, makeLabelSprite } from '../core/Visuals.js';
 
 const PAD_H = 0.26;
 const HOLD_AFTER_RELEASE = 0.12;
@@ -11,6 +11,12 @@ const HOLD_AFTER_RELEASE = 0.12;
  * or standing on the plate overlaps it, but a body jumping high above it does
  * not. A short `engaged` linger after release lets a door finish opening when
  * the hand-off between player and echo is tight.
+ *
+ * Optional fields (v0.3.1):
+ *  - `onlyEcho: true` — the plate ignores the real player and answers only an
+ *    echo body. A violet "ECHO" chip floats above it so the rule is visible.
+ *  - `color` — idle ring / light colour (default cyan). Use it to colour-code a
+ *    plate with the lock of the gate it opens.
  */
 export class Switch {
   constructor(def, ctx) {
@@ -21,6 +27,8 @@ export class Switch {
     this.w = def.w ?? 2.4;
     this.left = def.x;
     this.top = def.top;
+    this.onlyEcho = !!def.onlyEcho;
+    this.color = def.color ?? COLORS.cyan;
     this.cx = def.x + this.w / 2;
     this.zone = { x: this.cx, y: this.top + 0.42, hw: this.w / 2 - 0.04, hh: 0.5 };
 
@@ -40,8 +48,8 @@ export class Switch {
     const r = 0.08;
     const baseMat = materials.get('switch-base', () => new THREE.MeshBasicMaterial({ color: 0x0f1730 }));
     const padMat = materials.get('switch-pad', () => new THREE.MeshBasicMaterial({ color: 0x24335f }));
-    this.ringMat = new THREE.LineBasicMaterial({ color: COLORS.cyan, transparent: true, opacity: 0.95 });
-    this.lightMat = new THREE.MeshBasicMaterial({ color: COLORS.cyan, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.ringMat = new THREE.LineBasicMaterial({ color: this.color, transparent: true, opacity: 0.95 });
+    this.lightMat = new THREE.MeshBasicMaterial({ color: this.color, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
 
     this.group = new THREE.Group();
     this.group.position.set(this.cx, this.top, 0.6);
@@ -59,6 +67,14 @@ export class Switch {
     light.position.set(0, PAD_H - 0.02, 0.03);
     this.pad.add(padMesh, ring, light);
     this.group.add(this.pad);
+
+    // Echo-only plates carry a small violet "ECHO" chip above the pad.
+    this.echoTag = null;
+    if (this.onlyEcho) {
+      this.echoTag = makeLabelSprite('ECHO', { color: '#ffffff', bg: 'rgba(44,16,84,0.92)', border: '#a855f7', fontSize: 30, h: 48, scale: 0.34, letter: 2 });
+      this.echoTag.position.set(0, 1.25, 0.05);
+      this.group.add(this.echoTag);
+    }
 
     ctx.parent.add(this.group);
   }
@@ -94,9 +110,13 @@ export class Switch {
     this.pressAnim = Math.max(0, this.pressAnim - dt * 5);
     const down = clamp(1 - this.pressAnim, 0, 1);
     this.pad.position.y = -0.055 * down;
-    const c = this.active ? (this.byEcho && this.echoIndex >= 0 ? ECHO_COLORS[this.echoIndex % ECHO_COLORS.length] : COLORS.gold) : COLORS.cyan;
+    const c = this.active ? (this.byEcho && this.echoIndex >= 0 ? ECHO_COLORS[this.echoIndex % ECHO_COLORS.length] : COLORS.gold) : this.color;
     this.ringMat.color.setHex(c);
     this.lightMat.color.setHex(c);
+    if (this.echoTag) {
+      this.echoTag.material.opacity = 0.72 + 0.28 * Math.sin(time * 4 + this.cx);
+      this.echoTag.position.y = 1.25 + 0.05 * Math.sin(time * 3 + this.cx);
+    }
     if (this.active && this.byEcho) {
       // Held by an echo: bright blink plus a slow pulse ring in the echo colour,
       // so the plate visibly stays down on its own (v0.3).
@@ -121,5 +141,6 @@ export class Switch {
     });
     this.ringMat.dispose();
     this.lightMat.dispose();
+    if (this.echoTag) this.echoTag.material.dispose(); // label texture is shared / cached
   }
 }
