@@ -97,7 +97,7 @@ export class ResultsScreen {
             <em>${result.maxCombo >= 5 ? 'ULTRA' : result.maxCombo === 4 ? 'MEGA' : result.maxCombo === 3 ? 'TRIPLE' : result.maxCombo === 2 ? 'DOUBLE' : 'RESONANCE'}</em>
           </div>
         </div>
-        ${result.lastStage ? '<p class="results-finale">ALL TEN STAGES CLEARED. THE WORLD HAS NOTHING LEFT TO BETRAY. FOR NOW.</p>' : ''}
+        ${result.lastStage ? '<p class="results-finale">ALL SIX STAGES CLEARED. THE WORLD HAS NOTHING LEFT TO BETRAY. FOR NOW.</p>' : ''}
         <div class="panel-actions">
           ${
             next
