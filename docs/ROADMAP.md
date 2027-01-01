@@ -1,6 +1,26 @@
 # AFTERMATH – THE WORLD BETRAYS YOU · Roadmap
 
-## Prototype 0.4 — delivered (BETRAYAL EXPANSION)
+## v0.3.1 — delivered (THE BETRAYAL REDESIGN)
+
+- **Version v0.3.1 — THE BETRAYAL REDESIGN.** Follows the v0.4 BETRAYAL EXPANSION build in the repository history. No rebuild, no Three.js replacement, no new dependency. Movement, physics, Echo, gravity, virtual landscape, audio and the four trap modules are preserved.
+- **Campaign replaced.** Ten old stages → six redesigned stages: `01 TRUST`, `02 DOUBT`, `03 FALSE PATH`, `04 MEMORY`, `05 PARADOX`, `06 BETRAYAL`. Old files kept for history in `src/world/levels/legacy/` (not loaded).
+- **New deception mechanics:** decoy exit (`src/world/DecoyExit.js`), echo-only plate (`Switch.onlyEcho`), trigger gate (`Gate` mode `trigger`, latched to a trap), echo-triggered gravity zone (`GravityTrap` trigger `echo`, `firedOnce`), plus the HUD toast `THE EXIT WAS A LIE` and ECHO labels on echo-only objects.
+- **Echo is required in three stages:** 04 MEMORY (echo-only plates; the runway needs the patience rule — wait on the plate before pressing ECHO), 05 PARADOX (the echo wakes the gravity zone that opens the far gate), 06 BETRAYAL (echo plate + player plate on one gate). Echo is off in 01–03.
+- **Director:** hint-only in the new campaign, off in 01–02, two hint events in each of 03–06. Nothing can change a scripted deception.
+- **Saves:** version 2, `TOTAL_STAGES = 6`; old saves keep settings and reset progress.
+- **Tests (production build, headless Chromium with software WebGL):** six-stage bot (`qa/v031play.mjs`): all six cleared, 0 deaths, 3 stars, console clean, times 4.61 / 6.76 / 8.60 / 18.39 / 13.50 / 12.66 s. Acceptance checks (`qa/v031.mjs`): **94 / 94 passed**, console clean. Old levels audited with the v0.4 bots: all ten cleared first try, 0 deaths, 3 stars — too easy and too predictable. Details: `docs/TESTING.md` Part 6.
+- **Not done on purpose:** no human playtest, no new trap module, no Resonance content in the six new stages, no new version line beyond 0.3.1 ("Echo Evolution" is not started).
+
+## Known limitations of v0.3.1
+
+- No human playtest; the six stages are tuned with geometry checks, bot runs and bypass checks.
+- The claim "harder through reasoning" is measured only by the bot's need for the right order of actions and by the failing bypass attempts; how hard the stages feel to a person is not measured.
+- Software WebGL in the sandbox runs slowly at 1280 × 720 (~5–10 fps); the frame-accurate bots use 480 × 270.
+- Touch input is verified with CDP touch events in headless Chromium; no real phone, no Safari / Firefox / Edge, no real GPU, no audio by ear.
+- The Resonance chain (receivers, energy pillars) is still in the code but not used by the new stages.
+- The v0.4 Director actions (arming, timing changes, route reveal, energy) are still in the code but not used by the new stage data.
+
+## v0.4 build in repository history — BETRAYAL EXPANSION (mechanisms kept, campaign replaced in v0.3.1)
 
 - **Version 0.4.0.** No rebuild, no new dependency, no change to movement numbers, physics, echo timeline, Resonance, virtual landscape or the five original stage layouts. The existing trap modules were extended; no trap module was duplicated.
 - **Collapsing floor (`FakeFloor`).** Configurable fuse (`delay`), collapse, respawn option (`respawn: false` keeps it gone), growing cracks, falling embers, distinct crack/creak warning and crumble trigger sounds. A floor that falls while the player is elsewhere still kills nobody.
@@ -9,7 +29,7 @@
 - **Gravity betrayal (`GravityTrap`).** New `proximity` trigger, `director`-armed trigger (inert until `arm()`), optional `echoTrigger`; zone and restore behaviour unchanged. Ceilings and floors in stages 09–10 are sized so a fast ceiling run lands safely.
 - **Troll Director.** Observes trap avoidance (`trapAvoidance`), does not repeat the same event on the next attempt (`repeatGap`), supports `attemptMin` / `attemptMax`, requires a resting trap and a wider margin before arming/activating, and can be disabled per stage or with `?director=0`.
 - **Five new stages:** `06 COLLAPSE`, `07 THE WALL`, `08 PHANTOM`, `09 GRAVITY`, `10 BETRAYAL` (all four traps + Echo plate/door in the finale). Existing unlocks now run to 10 (`TOTAL_STAGES = 10`); progress saves keep working.
-- **Tests (production build, headless Chromium):** `qa/v04.mjs` **76 / 76 passed** — every new trap option, collision/death/respawn/retry, Director observations/repeat gap/fairness/disable, echo + traps, audio unlock, desktop 1280×720 and 800×450, mobile virtual landscape 390×844 and 360×800. `qa/v04play.mjs` bot: **stages 06–10 all cleared, 0 deaths, 3 stars, console clean** (times 7.09 / 13.87 / 11.87 / 12.85 / 15.04 s). Regression: `qa/play.mjs` stages 01–05 all cleared (0 deaths, 3 stars, console clean); `qa/v03.mjs` 103 / 104 and 101 / 104 on two runs — the failing checks are 400 ms timing-window checks in the software renderer, and a direct follow-up check confirmed the portrait simulation runs (~10 fps). Details in `docs/TESTING.md`; older test records are archived in `docs/TESTING-v01.md`, `TESTING-v02.md` and `TESTING-v03.md`.
+- **Tests (production build, headless Chromium):** `qa/v04.mjs` **76 / 76 passed** — every new trap option, collision/death/respawn/retry, Director observations/repeat gap/fairness/disable, echo + traps, audio unlock, desktop 1280×720 and 800×450, mobile virtual landscape 390×844 and 360×800. `qa/v04play.mjs` bot: **stages 06–10 all cleared, 0 deaths, 3 stars, console clean** (times 7.1 / 13.8 / 12.0 / 12.8 / 15.0 s). Regression: `qa/play.mjs` stages 01–05 all cleared (0 deaths, 3 stars, console clean); `qa/v03.mjs` 103 / 104 and 101 / 104 on two runs — the failing checks are 400 ms timing-window checks in the software renderer, and a direct follow-up check confirmed the portrait simulation runs (~10 fps). Details in `docs/TESTING.md`.
 - **Not started on purpose:** progression rework, cosmetics, multiplayer, 25-stage campaign.
 
 ## Known limitations of 0.4
@@ -66,12 +86,13 @@
 - One language (English), no key rebinding, no gamepad support.
 - The brief's 30–90 s stage length is a design target; real first-play times have not been measured. The headless software renderer used for automated tests ran at about 13–22 fps, so the frame-accurate five-stage bot needs a small viewport (480 × 270) to finish reliably in this environment.
 
-## 0.4 — next candidates (not started)
+## Next candidates (not started)
 
-1. **Progression and cosmetics** are the next planned update (not started in 0.4).
-2. **Playtest the five new stages** and tune the fuses/timings; optionally use `respawn: false`, `echoTrigger` and `attemptMin`/`attemptMax` in new events.
-3. **Real-device pass** (0.3 item 1) and **playtest pass** (0.3 item 2) are still open.
-4. **More content** built from the same data format; a wall gallery stage that uses wall crush deliberately with a safe escape; gravity + echo puzzles using `echoTrigger`.
+1. **Human playtest of the six v0.3.1 stages**: measure first-clear times and deaths per stage; tune the MEMORY wait (now about 2.5 s for a 1.6 s margin) and the FALSE PATH dB grace (9 s) from real data.
+2. **Progression and cosmetics** (was the next planned update in the 0.4 notes).
+3. **Use the kept v0.4 material**: one stage that brings Resonance and receivers into the new campaign, and optionally `echoTrigger` / `attemptMin` in Director hints.
+4. **Real-device pass** (0.3 item 1) and **playtest pass** (0.3 item 2) are still open.
+5. **More content** built from the same data format; a wall gallery stage that uses wall crush deliberately with a safe escape; gravity + echo puzzles using `echoTrigger`.
 
 ## 0.3 — remaining candidates (historical)
 
