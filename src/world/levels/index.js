@@ -1,16 +1,19 @@
-import stage01 from './stage01.js';
-import stage02 from './stage02.js';
-import stage03 from './stage03.js';
-import stage04 from './stage04.js';
-import stage05 from './stage05.js';
-import stage06 from './stage06.js';
-import stage07 from './stage07.js';
-import stage08 from './stage08.js';
-import stage09 from './stage09.js';
-import stage10 from './stage10.js';
+import trust from './trust.js';
+import doubt from './doubt.js';
+import falsePath from './falsepath.js';
+import memory from './memory.js';
+import paradox from './paradox.js';
+import betrayal from './betrayal.js';
 
-/** All playable stages in order. Level data is plain JS objects — easy to edit. */
-export const STAGES = Object.freeze([stage01, stage02, stage03, stage04, stage05, stage06, stage07, stage08, stage09, stage10]);
+/**
+ * The v0.3.1 campaign: six redesigned stages (01–06). Level data is plain JS
+ * objects — easy to edit.
+ *
+ * The ten stages of the 0.4 "BETRAYAL EXPANSION" build are kept in
+ * `./legacy/` as history only. They are not imported, so they are not part of
+ * the bundle.
+ */
+export const STAGES = Object.freeze([trust, doubt, falsePath, memory, paradox, betrayal]);
 
 export const STAGE_COUNT = STAGES.length;
 

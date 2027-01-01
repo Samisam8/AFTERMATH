@@ -1,10 +1,10 @@
 /**
  * SaveManager — versioned LocalStorage persistence with a safe in-memory fallback.
  *
- * Saved data (version 1):
+ * Saved data (version 2 — v0.3.1 six-stage campaign):
  * {
- *   version: 1,
- *   unlocked: 1..10,                                  // highest unlocked stage index
+ *   version: 2,
+ *   unlocked: 1..6,                                   // highest unlocked stage index
  *   completed: { "01": true, ... },
  *   stages: { "01": { completed, bestScore, bestTime, stars, deaths, maxCombo }, ... },
  *   settings: { sfx: true, master: 0.8, screenShake: true, particles: true },
@@ -15,10 +15,14 @@
  * manager keeps the same data in memory for the session and `available` is false.
  * Unknown or corrupted data is replaced by defaults instead of throwing.
  * migrate() is the single place to add future format upgrades.
+ *
+ * Version note (v0.3.1): the campaign changed from ten stages (01–10) to six
+ * redesigned stages (01–06). A version-1 save keeps its settings but its stage
+ * progress is dropped, because the old stage ids mean different levels now.
  */
 export const SAVE_KEY = 'aftermath.save.v1';
-export const SAVE_VERSION = 1;
-export const TOTAL_STAGES = 10;
+export const SAVE_VERSION = 2;
+export const TOTAL_STAGES = 6;
 
 function defaults() {
   return {
@@ -67,8 +71,10 @@ export class SaveManager {
     const master = Number(settings.master);
     settings.master = Number.isFinite(master) ? Math.max(0, Math.min(1, master)) : 0.8;
 
+    // v0 / v1 = the old ten-stage campaign: keep settings, reset progress.
+    const oldCampaign = !(typeof raw.version === 'number' && raw.version >= 2);
     const stages = {};
-    if (raw.stages && typeof raw.stages === 'object') {
+    if (!oldCampaign && raw.stages && typeof raw.stages === 'object') {
       for (const id of Object.keys(raw.stages)) {
         const s = raw.stages[id];
         if (!s || typeof s !== 'object') continue;
@@ -84,7 +90,8 @@ export class SaveManager {
     }
     let unlocked = Math.round(Number(raw.unlocked) || 1);
     unlocked = Math.max(1, Math.min(TOTAL_STAGES, unlocked));
-    return { version: SAVE_VERSION, unlocked, completed: { ...(raw.completed || {}) }, stages, settings, updatedAt: Number(raw.updatedAt) || 0 };
+    const completed = oldCampaign || !raw.completed || typeof raw.completed !== 'object' ? {} : { ...raw.completed };
+    return { version: SAVE_VERSION, unlocked: oldCampaign ? 1 : unlocked, completed, stages, settings, updatedAt: Number(raw.updatedAt) || 0 };
   }
 
   load() {
