@@ -118,6 +118,7 @@ export class HUD {
       if (e.open) this.toast('DOOR OPEN', 'gold');
     });
     b.on('trap:armed', () => this.toast('SOMETHING AWAKENS', 'orange'));
+    b.on('decoy:triggered', () => this.toast('THE EXIT WAS A LIE', 'red'));
     b.on('gravity:changed', (e) => this.toast(e.sign < 0 ? 'GRAVITY INVERTED' : 'GRAVITY RESTORED', 'purple'));
     b.on('director:event', (e) => {
       if (e.kind !== 'hint') this.toast(e.note || 'THE WORLD SHIFTS', 'orange');
