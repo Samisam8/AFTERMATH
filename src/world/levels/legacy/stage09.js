@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 09 GRAVITY — gravity betrayal (trap D): reversal zones with different

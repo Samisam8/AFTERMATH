@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 07 THE WALL — betrayal walls (trap B) taught step by step.

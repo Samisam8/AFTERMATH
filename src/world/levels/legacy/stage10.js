@@ -1,4 +1,4 @@
-import { COLORS } from '../../core/Visuals.js';
+import { COLORS } from '../../../core/Visuals.js';
 
 /**
  * 10 BETRAYAL — the finale of the Betrayal Expansion. Combines all four trap
