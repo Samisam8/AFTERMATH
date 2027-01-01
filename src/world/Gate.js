@@ -12,6 +12,12 @@ import { roundedRectGeometry, roundedRectLineGeometry, hexColor, COLORS, clamp, 
  *    `stayOpen` grace period hides the hand-off between the player and an echo).
  *  - 'signal': opens once `required` ResonanceNodes tagged with `gateId` are
  *    active. It stays open for the rest of the attempt (no grace timer).
+ *  - 'trigger' (v0.3.1): opens for good the first moment the trap named by
+ *    `source` has fired (a GravityTrap with `state === 'active'` or
+ *    `firedOnce`). The link is visible: the gate's lock matches the trap zone.
+ *
+ * `color` (v0.3.1) sets the outline / strip colour of the gate so a lock can be
+ * matched by colour with the plate or trap that opens it (default cyan).
  *
  * The body is removed from physics the moment the gate starts to open and
  * restored when it closes. Visually the slab slides up through its frame.
@@ -26,6 +32,9 @@ export class Gate {
     this.gateId = def.gate || def.id;
     this.required = def.required ?? 1;
     this.stayOpen = def.stayOpen ?? 0.4;
+    this.source = def.source || null;
+    this.color = def.color ?? COLORS.cyan;
+    this.latched = false;
     this.w = def.w;
     this.h = def.h;
     this.left = def.x;
@@ -52,8 +61,8 @@ export class Gate {
     const { materials } = ctx;
     const r = Math.min(0.2, this.w * 0.45);
     const fillMat = materials.get('gate-fill', () => new THREE.MeshBasicMaterial({ color: 0x1b2547 }));
-    this.lineMat = new THREE.LineBasicMaterial({ color: COLORS.cyan, transparent: true, opacity: 0.95 });
-    this.topMat = new THREE.MeshBasicMaterial({ color: COLORS.cyan, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.lineMat = new THREE.LineBasicMaterial({ color: this.color, transparent: true, opacity: 0.95 });
+    this.topMat = new THREE.MeshBasicMaterial({ color: this.color, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
 
     this.group = new THREE.Group();
     this.group.position.set(this.baseX, this.baseY, 1.0);
@@ -87,6 +96,10 @@ export class Gate {
    * physics body and open / close feedback.
    */
   request(desired, dt) {
+    if (this.mode === 'trigger') {
+      if (desired) this.latched = true;
+      desired = this.latched;
+    }
     if (desired) {
       this.closeTimer = this.stayOpen;
       if (!this.open) this._setOpen(true, dt);
