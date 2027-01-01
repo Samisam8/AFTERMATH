@@ -88,6 +88,8 @@ export class LevelManager {
 
     this.traps = new TrapManager(ctx);
     this.traps.load(stageDef.traps || []);
+    // Trigger-mode gates read the trap state through the shared context.
+    ctx.traps = this.traps;
 
     this.world = new WorldEvents(ctx);
     this.world.load(stageDef);
@@ -122,6 +124,7 @@ export class LevelManager {
       this.traps.dispose();
       this.traps = null;
     }
+    this.ctx.traps = null;
     this.materials.dispose();
     this.materials = new MaterialCache();
     this.ctx.materials = null;
@@ -194,7 +197,9 @@ export class LevelManager {
     if (player.alive) {
       for (let i = 0; i < this.hints.length; i++) {
         const h = this.hints[i];
-        if (player.body.x >= h.minX && player.body.x <= h.maxX) {
+        // Optional height limits (v0.3.1) let two floors share the same x range.
+        const inY = (h.minY === undefined || player.body.y >= h.minY) && (h.maxY === undefined || player.body.y <= h.maxY);
+        if (player.body.x >= h.minX && player.body.x <= h.maxX && inY) {
           key = `${i}:${h.text}`;
           text = h.text;
           break;

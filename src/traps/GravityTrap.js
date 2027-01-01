@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { boxFromTopLeft, aabbOverlap } from '../physics/Collision.js';
-import { smoothstep, clamp, hexColor, COLORS } from '../core/Visuals.js';
+import { smoothstep, clamp, hexColor, COLORS, makeLabelSprite } from '../core/Visuals.js';
 
 /**
  * GravityTrap (trap D) — reverse gravity for a short time.
@@ -17,6 +17,8 @@ import { smoothstep, clamp, hexColor, COLORS } from '../core/Visuals.js';
  *    with arm() and the next contact triggers it (it does not auto re-arm).
  *  - `echoTrigger`: an echo body overlapping the zone also triggers it (the
  *    player still takes the flip). Warning time always comes first.
+ *  - 'echo' (v0.3.1): only an echo body triggers the zone; the real player can
+ *    walk through it and nothing happens. A violet "ECHO" chip marks the zone.
  *
  * The trap keeps a `body` alias to its zone box so the troll director can run
  * its fairness distance checks on it.
@@ -50,11 +52,12 @@ export class GravityTrap {
     this.affectEchoes = !!def.affectEchoes;
     this.zone = boxFromTopLeft(def.x, def.top + def.h, def.w, def.h);
     this.body = this.zone; // fairness checks use trap.body.x / y / hw / hh
-    this.trigger = def.trigger === 'proximity' ? 'proximity' : def.trigger === 'director' ? 'director' : 'zone';
+    this.trigger = def.trigger === 'proximity' ? 'proximity' : def.trigger === 'director' ? 'director' : def.trigger === 'echo' ? 'echo' : 'zone';
     this.proxRadius = def.radius ?? 3.2;
     this.echoTrigger = !!def.echoTrigger;
 
     this.state = 'idle'; // idle | warning | active | cooldown
+    this.firedOnce = false; // latched true after the first flip (trigger gates)
     this.timer = 0;
     this.armed = this.trigger !== 'director';
     this.hint = 0;
@@ -95,6 +98,13 @@ export class GravityTrap {
       this.arrows.push(m);
     }
 
+    this.echoTag = null;
+    if (this.trigger === 'echo') {
+      this.echoTag = makeLabelSprite('ECHO', { color: '#ffffff', bg: 'rgba(44,16,84,0.92)', border: '#a855f7', fontSize: 30, h: 48, scale: 0.36, letter: 2 });
+      this.echoTag.position.set(0, this.h / 2 + 0.62, 0.06);
+      this.group.add(this.echoTag);
+    }
+
     ctx.parent.add(this.group);
   }
 
@@ -113,7 +123,7 @@ export class GravityTrap {
   }
 
   _echoInZone() {
-    if (!this.echoTrigger) return false;
+    if (!this.echoTrigger && this.trigger !== 'echo') return false;
     const bodies = this.ctx.echoes.getBodies();
     const z = this.zone;
     for (let i = 0; i < bodies.length; i++) {
@@ -142,7 +152,7 @@ export class GravityTrap {
       proxIn = Math.abs(p.body.x - z.x) <= z.hw + p.body.hw + r && Math.abs(p.body.y - z.y) <= z.hh + p.body.hh + r;
     }
     const echoIn = this._echoInZone();
-    const triggered = this.trigger === 'proximity' ? proxIn || echoIn : inZone || echoIn;
+    const triggered = this.trigger === 'echo' ? echoIn : this.trigger === 'proximity' ? proxIn || echoIn : inZone || echoIn;
 
     if (this.state === 'idle') {
       if (this.trigger !== 'director' && !triggered) this.armed = true;
@@ -158,6 +168,7 @@ export class GravityTrap {
       this.timer -= dt;
       if (this.timer <= 0) {
         this._setState('active');
+        this.firedOnce = true;
         this.timer = this.duration;
         p.setGravitySign(-1);
         if (this.affectEchoes) {
@@ -196,7 +207,12 @@ export class GravityTrap {
       this.plateMat.color.setHex(COLORS.orange);
       this.plateMat.opacity = 0.5 + 0.5 * blink;
       this.arrowMat.opacity = 0.5 + 0.5 * blink;
-    } else if (this.state === 'active') {
+    } else     if (this.echoTag) {
+      const live = this.trigger === 'echo' && this.armed && this.state === 'idle';
+      this.echoTag.material.opacity = (live ? 0.75 + 0.25 * Math.sin(time * 4) : 0.45) * 1;
+      this.echoTag.visible = this.trigger === 'echo';
+    }
+    if (this.state === 'active') {
       const pulse = 0.5 + 0.5 * Math.sin(time * 7);
       this.glowMat.color.copy(hexColor(COLORS.purple));
       this.glowMat.opacity = 0.14 + 0.08 * pulse;
@@ -229,6 +245,7 @@ export class GravityTrap {
     }
     this.state = 'idle';
     this.timer = 0;
+    this.firedOnce = false;
     this.armed = this.trigger !== 'director';
     this.duration = this.defDuration;
     this.hint = 0;
@@ -242,5 +259,6 @@ export class GravityTrap {
     this.glowMat.dispose();
     this.plateMat.dispose();
     this.arrowMat.dispose();
+    if (this.echoTag) this.echoTag.material.dispose(); // label texture is shared / cached
   }
 }
