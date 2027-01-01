@@ -10,7 +10,7 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
 
 - **Game:** AFTERMATH – THE WORLD BETRAYS YOU
 - **Studio:** SAKKA LABS
-- **Milestone:** Prototype 0.4 — BETRAYAL EXPANSION (single-player, no monetization, no multiplayer)
+- **Milestone:** v0.3.1 — THE BETRAYAL REDESIGN (single-player, no monetization, no multiplayer). It follows the v0.4 BETRAYAL EXPANSION build in the repository history; see section 13. "Echo Evolution" and any later version are not started.
 - **Genre:** 2D side-view hybrid platformer in the browser, visually 2D, rendered with Three.js and an orthographic camera. **Always shown in landscape**: native landscape when the device is landscape, virtual landscape (the whole interface rotated 90°) when it is portrait, since 0.3.
 - **Core mechanic:** the player creates **echoes** of their own past movements. Echoes replay those recorded paths and interact with the world (platforms, switches, triggers, energy devices, resonance chains).
 - **Pillars:**
@@ -34,19 +34,15 @@ The full original brief is in `docs/BRIEF.md` (kept verbatim). If this file and 
 - **Traps (exactly four modules, extended in 0.4):** FakeFloor (collapsing floor: configurable delay, warning, collapse, respawn option), MovingWall (betrayal wall: patrol, or one-shot blocker / pop wall with telegraph and trigger), PhantomPlatform (periodic, contact or proximity activation, discovery cue), GravityTrap (zone, proximity or director-armed reversal with clear warning and safe restore). Each trap is its own module and configured from level data.
 - **Resonance:** triggered by two echoes intersecting, echoes activating linked switches, or energy devices activated in sequence. Energy meter, activation pulse, particles, combo counter, multipliers Double x2, Triple x3, Mega x5, Ultra x8. Multipliers are score only.
 - **Troll Director:** rule-based, watches repeated jumps, repeated movement patterns, echo usage, trap failures, trap avoidance and time spent in an area; selects predefined level events. Never causes unavoidable deaths, never removes every safe route, never escalates difficulty continuously, never repeats the same trick in an attempt or on the very next attempt, respects each stage's designed difficulty, deterministic where tests need it. Tutorial stages have no events; `?director=0` disables it for testing.
-- **Stages (ten since 0.4, each intentionally different, modular JS data):**
-  - 06 COLLAPSE — collapsing floors with different fuses, no Director.
-  - 07 THE WALL — patrol wall, telegraph, blocker wall that closes the gap behind, pop wall ahead, no Director events beyond small hints.
-  - 08 PHANTOM — periodic, contact and proximity phantom platforms, no Director.
-  - 09 GRAVITY — zone and proximity gravity plates, plus a director-armed sleeper plate.
-  - 10 BETRAYAL — all four trap types plus the echo-held plate and switch door.
-  The original five remain:
-  - 01 AWAKENING — movement, jumping, double jump, basic platforms, exit portal, no hard traps.
-  - 02 FIRST BETRAYAL — fake floors, warning indicators, safe retry.
-  - 03 THE ECHO — record movement, create an echo, press a switch with it, open a locked door.
-  - 04 FALSE PATH — moving walls, phantom platforms, unexpected but fair traps.
-  - 05 RESONANCE — multiple echoes, switches, energy devices, basic resonance chain reactions, exit challenge.
-  - Target stage length 30–90 seconds. Every stage must be completable to a real exit.
+- **Stages (v0.3.1 campaign — six redesigned stages, modular JS data in `src/world/levels/{trust,doubt,falsepath,memory,paradox,betrayal}.js`):**
+  - 01 TRUST — the honest room. Teaches the environment and the expectations that later stages break. Echo off, no traps, no Director.
+  - 02 DOUBT — breaks one expectation: the decoy exit at the end of the upper road moves the player to the basement, where the real exit waits. Echo off, no Director.
+  - 03 FALSE PATH — a bright dead-end route and a hidden lower route (violet plate, gravity ride under the gold ceiling, purple gate). Echo off.
+  - 04 MEMORY — echo-only plates; the runway needs the patience rule (wait on the plate before pressing ECHO). Echo on.
+  - 05 PARADOX — an echo-triggered gravity zone near the start latches a far gate open. Echo on.
+  - 06 BETRAYAL — echo plate + player plate on one gate, two false floors, a gravity ride that opens the last gate, a hiding floor under the landing zone. Echo on.
+  - Echo is required to finish 04, 05 and 06. The Director is hint-only in this campaign (off in 01–02, two hints in each of 03–06). Target length 30–90 s; every stage must be completable to a real exit.
+  - The ten old stages (01 AWAKENING … 10 BETRAYAL of the v0.4 build) are history only in `src/world/levels/legacy/`; they are not imported and not selectable.
 - **UI:** main menu (AFTERMATH logo, "THE WORLD BETRAYS YOU", PLAY, LEVELS, SETTINGS), HUD (score, stage number, echo count, resonance energy, pause), pause menu, death screen (short animation, death reason when available, RETRY, MENU), completion screen (score, time, death count, resonance combo, star rating, NEXT STAGE). Premium modern look, consistent typography, spacing and colors. Every button must work.
 - **Input:** Desktop A/Left, D/Right, Space/W/Up jump, Shift Resonance, Echo on E/Q, Escape pause. Mobile: left, right, jump, echo, resonance and pause buttons with large targets, no page scroll, no zoom during play. Since 0.3 the game is always shown in landscape: in portrait the whole interface (canvas, HUD, menus, tutorial, touch controls) is rotated 90° as a virtual landscape and the game never pauses for orientation. No rotate-device overlay (see sections 10 and 11).
 - **Visual/audio effects:** particle bursts, screen shake, glow pulses, trails, sound and effects settings.
@@ -69,7 +65,7 @@ src/progression/{SaveManager,ScoreManager}.js
 src/ui/{MainMenu,HUD,PauseMenu,ResultsScreen,TouchControls,ViewportGate}.js
 src/audio/AudioManager.js
 styles/{main,menu,game}.css
-docs/{GDD,TECHNICAL_SPEC,ROADMAP,TESTING,TESTING-v01,TESTING-v02,TESTING-v03,BRIEF}.md
+docs/{GDD,TECHNICAL_SPEC,ROADMAP,TESTING,BRIEF}.md
 ```
 
 Rules:
@@ -132,9 +128,9 @@ Whenever a technical or design decision changes, update in the same change:
 
 If a feature is too complex for the current milestone, ship a working minimal version and document the limitation honestly in `docs/ROADMAP.md` and `README.md`.
 
-## 8. Current milestone definition of done (Prototype 0.4 — BETRAYAL EXPANSION)
+## 8. Current milestone definition of done (v0.3.1 — THE BETRAYAL REDESIGN)
 
-All four trap modules extended without duplication (collapsing-floor options, betrayal-wall one-shot/telegraph/trigger, phantom proximity/contact with discovery cue, gravity proximity/director/echo trigger); the Troll Director observes trap avoidance, avoids repeating a surprise on the next attempt and can be disabled per stage or with `?director=0`; five new stages (06–10) teach each trap alone and combine all four with the Echo in the finale; distinct warning/trigger sounds and visual cues; movement, physics, virtual landscape, audio and existing systems preserved; no new dependency. Production build (`npm run build`) succeeds; `qa/v04.mjs` (76 / 76) and the stage 06–10 bot playthrough pass on the production build, including portrait virtual-landscape checks; regressions recorded honestly in `docs/TESTING.md`; the six documents (`README`, `GDD`, `TECHNICAL_SPEC`, `TESTING`, `ROADMAP`, `AGENTS`) updated; final report delivered. All 0.1–0.3 criteria (five original stages, echoes, traps, Resonance, Director, UI, saves, virtual landscape, echo clarity) still hold.
+The old ten levels audited (bot evidence: all cleared first try with 0 deaths, 3 stars); six new stages 01 TRUST, 02 DOUBT, 03 FALSE PATH, 04 MEMORY, 05 PARADOX, 06 BETRAYAL that teach the language, break it, mislead the reasoning, make Echo strategic, make an early action change a later puzzle and combine everything; new deception mechanics (decoy exit, echo-only plate, trigger gate, echo-triggered gravity zone); Echo required in at least three stages (04, 05, 06); the Director hint-only in the campaign, off in 01–02; saves version 2 with progress reset for old saves and settings kept; movement, physics, Echo, gravity, virtual landscape, audio and the four trap modules preserved; no new dependency; production build (`npm run build`) succeeds; `qa/v031.mjs` (94 / 94) and the six-stage bot `qa/v031play.mjs` pass on the production build, including desktop and virtual landscape 390 × 844 / 360 × 800 and native touch landscape; the six documents updated; the result pushed to `main` through the GitHub tools; GitHub Actions green and the live site serving v0.3.1; final report delivered. All v0.3 criteria (virtual landscape, echo clarity, mobile controls) still hold, and the v0.4 mechanisms remain in the code as recorded in section 12.
 
 (Prototype 0.3 definition of done, now history: virtual landscape always on, echo experience finished, mobile controls comfortable, light polish, production build and tests, six documents updated.)
 
@@ -202,4 +198,23 @@ Sections 1–11 stay as history. This appendix records the v0.4 decisions. Movem
 - **Stages and progression.** `stage06.js` … `stage10.js` added to `STAGES`; `STAGE_COUNT` is 10. `SaveManager.TOTAL_STAGES = 10` (unlocked clamps to 10; existing saves migrate with the same fields). `ResultsScreen` finale line now says ALL TEN STAGES. Tutorial stages 06 and 08 have no `director` block.
 - **Numbers worth remembering.** Stage 07: mw1 = stage 04 mw1 numbers (x 18.5); mw2 blocker x 24.6, w 1.2, h 5, range 2.5, period 1.4, pause 0.1, line 29.5, telegraph 0.5, `hold: null`; mw3 pop wall x 36.5, w 1.0, h 4.2, range 2.1, period 1.8, pause 0, line 29.5, telegraph 0.6, hold 2.0. Stage 08 pp3: x 46–50.5, range 3.0, delay 0.6, ghost 1.4, rearm 1.6 (raised from 0.5 / 1.3 after the first bot run proved the window too tight in software rendering). Stage 09 gt3: x 25.5, trigger director, duration 2.2. Gravity ceilings: stage 09 ceiling1 top 8.0 (underside 5.6, ceiling walk y = 5.18), ceiling2 x 38–56; floor G2 37–68. Stage 10 ceiling x 50.5–64 top 8.2; floor G3 50–80.
 - **Physics convention reminder.** Platform `top` is the TOP surface and the body grows downward (`top − h … top`); gravity traps and gates use `top` = floor level and `h` = height upward. The inverted player walks on a ceiling's underside (`top − h − 0.42`), not on its top.
-- **QA tools.** `qa/v04.mjs` (76 checks) and `qa/v04play.mjs` (stages 06–10 bot) are local and git-ignored like the other QA scripts; results are in `docs/TESTING.md` §24–31. Older test records moved to `docs/TESTING-v01.md`, `docs/TESTING-v02.md` and `docs/TESTING-v03.md`.
+- **QA tools.** `qa/v04.mjs` (76 checks) and `qa/v04play.mjs` (stages 06–10 bot) are local and git-ignored like the other QA scripts; results are in `docs/TESTING.md` §24–31.
+
+
+---
+
+## 13. Recorded implementation decisions (v0.3.1 — THE BETRAYAL REDESIGN)
+
+Sections 1–12 stay as history. This appendix records the v0.3.1 decisions. It follows the v0.4 build in the repository history: every v0.4 module, trap option, Director action, audio cue and test stays in the code, and the campaign is replaced.
+
+- **Version and title.** `package.json` `0.3.1`; menu `logo-studio` text `SAKKA LABS / v0.3.1 — THE BETRAYAL REDESIGN`; `src/main.js` header comment; `ResultsScreen` finale `ALL SIX STAGES CLEARED. THE WORLD HAS NOTHING LEFT TO BETRAY. FOR NOW.`. Do not start "Echo Evolution" or any later version line.
+- **Campaign files.** `src/world/levels/{trust,doubt,falsepath,memory,paradox,betrayal}.js`, ids `'01'` … `'06'`, imported by `levels/index.js` (`STAGE_COUNT` 6). Echo on only for 04, 05, 06 (`echoEnabled`). The old ten files moved to `src/world/levels/legacy/stage01..10.js` with the import path fixed to `../../../core/Visuals.js` and `legacy/README.md`; nothing imports them.
+- **Decoy exit.** `src/world/DecoyExit.js`; level data `decoys: [{ id, x, top, to: { x, top } }]`. Touch → `player.placeAt(to.x, to.top, physics)`, `camera.snapTo(...)`, `decoy:triggered`, ring effect, fade, `active = false`; one-shot, never lethal. Thin red hairline flicker as the tell. HUD toast `THE EXIT WAS A LIE` (red). `WorldEvents.decoys` loads, updates and disposes them.
+- **Echo-only plate.** `Switch.onlyEcho` + `color`; ignores the player body, engages only when `echoIndex >= 0`. Violet pad with an **ECHO** label sprite. No `active` re-arming logic changed for normal plates.
+- **Trigger gate.** `Gate` `color`, `mode: 'trigger'`, `source`, `latched`. `WorldEvents` (trigger pass, before the switch-group pass) keeps the gate open while `trap.state === 'active' || trap.firedOnce`. `LevelManager` sets `ctx.traps` before `world.load` and nulls it on unload.
+- **Echo-triggered gravity zone.** `GravityTrap` `trigger: 'echo'` (fires only from echo bodies) and `firedOnce` (set when the zone fires, cleared only with the trap/stage). Violet **ECHO** label above the zone. Zone `armed` stays as in v0.4.
+- **Director in the campaign.** Hint-only: `trust.js` and `doubt.js` `{ enabled: false, events: [] }`; `falsepath.js`, `memory.js`, `paradox.js`, `betrayal.js` `enabled: true, maxEvents: 2` with two `{ type: 'hint', text }` events each. `TrollDirector.js` logic is unchanged from v0.4.
+- **Save.** `SAVE_VERSION = 2`, `TOTAL_STAGES = 6`. `migrate()`: when `raw.version < 2`, keep `settings`, reset `unlocked = 1`, `completed = {}`, `stages = {}`, set `oldCampaign: true`, store version 2. The LocalStorage key stays `aftermath.save.v1`.
+- **Numbers worth remembering.** 01: g0 0–9, g1 12–20 (s1 13–15.4 cyan, d1 x 17 h 6 stayOpen 0.7), g2 23–38, exit 34, par 18 s / 0 deaths. 02: g0 0–9, g1 12–29 (s1 13, d1 18.5 h 6 stayOpen 0.7), decoy1 x 26.2 → (3, −6), basement gb0 0–9, gb1 12–28 (s2 13, d2 18.5 h 6 stayOpen 0.7), exit 24.5 top −6, killY −12, par 32 / 0. 03: g0 0–8, g1 11–25 (sA 12 cyan, dA 17.4 h 6 stayOpen 999), g2 28–37, dB x 37 h 6.2 purple group with sB 18 on the lower floor 8–29 top −5, far edge 29 top −5, gt1 x 25.2 top −5 w 3 h 2.4 duration 3.0, ceiling 26–38 top 8.0 h 2.4, lintel x 37 top 12 w 1.0 h 7.0, g3 38–46, exit 42, dB stayOpen 9.0, par 48 / 1. 04: g0 0–8, g1 10.5–82, g2 85–97, exit 92.5, sE1 11.2 w 2.2 onlyEcho, d1 15.2 h 6 stayOpen 0.5, sE2 19.5 w 2.4 onlyEcho, d2 80 h 6 stayOpen 0.3, tutorial `THE VIOLET PLATE` (one step `echoOnPlate`), par 50 / 1. 05: g0 0–10, g1 13–56, g2 59–70, exit 66, gtE x 4.5 w 3 duration 2.0 trigger echo, s1 14, d1 18.4 h 6 stayOpen 0.7, d2 60.5 h 6 trigger source gtE, ceiling 0.5–56 top 8.0, par 45 / 1. 06: g0 0–8, g1 10.5–30, g2b 40–44, g3 46.5–52.5, g4 62–84, ceiling 46–71 top 8.0, sE1 11 w 2.4 onlyEcho group g1, sP1 21.5 w 2.4 group g1, d1 25.2 h 6 stayOpen 1.2, f1 33 w 3.5 delay 0.85, f2 36.5 w 3.5 delay 0.8, gt1 47.5 w 3 duration 2.8 warning 0.5 cooldown 1.5, f3 66 w 8 delay 1.35, d2 79 h 6 trigger source gt1, exit 82.5, killY −6, par 70 / 3.
+- **Echo hold math (MEMORY runway).** Echo hold = recording duration `d` at the moment ECHO is pressed + 4.0 s + fade 0.6 s. `d` includes the wait on the plate. Gate closes `d + 4.0 + stayOpen` after the press. With the runway plate at 20.7 and d2 at 80 the run is ≈ 8.0 s, `t_a2` ≈ 3.0 s, so waiting W s gives a close time of ≈ 7.3 + W s: W = 0 fails, W = 2.5 passes with ≈ 1.6 s margin.
+- **QA tools.** `qa/v031play.mjs` (six-stage bot) and `qa/v031.mjs` (94 checks) are local and git-ignored; results in `docs/TESTING.md` Part 6. Older `qa/v04*.mjs` and `qa/play.mjs` were used for the audit of the old stages on the v0.4 build.
