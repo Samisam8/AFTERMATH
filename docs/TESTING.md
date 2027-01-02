@@ -1,6 +1,6 @@
-# AFTERMATH – THE WORLD BETRAYS YOU · Testing (Prototype 0.4 — BETRAYAL EXPANSION)
+# AFTERMATH – THE WORLD BETRAYS YOU · Testing (v0.3.1 — THE BETRAYAL REDESIGN)
 
-This file lists only tests that were really run, with their real results. Nothing in it is planned or assumed. The current release is v0.4; its test record is Part 5 below. The test records of earlier prototypes stay as history:
+This file lists only tests that were really run, with their real results. Nothing in it is planned or assumed. The current release is **v0.3.1 — THE BETRAYAL REDESIGN**; its test record is **Part 6** at the end of this file (audit of the old levels, six-stage bot, acceptance checks, corrections, gaps, deployment). Part 5 is the v0.4 BETRAYAL EXPANSION record; it follows the v0.4 build that is kept in the repository history. Earlier records stay as history:
 
 - [`docs/TESTING-v03.md`](TESTING-v03.md) — Prototype 0.3 (virtual landscape, finished echo): sections 17–23.
 - [`docs/TESTING-v02.md`](TESTING-v02.md) — Prototype 0.2 (landscape-only gate, echo clarity, mobile controls): sections 10–16. Its portrait gate and pause are superseded by 0.3.
@@ -18,7 +18,7 @@ All of this ran on the v0.4 production build (`npm run build`, served by `vite p
 
 Desktop page at 960 × 540 unless noted. Results on the final build `index-Ck2egDaQ.js`: **76 / 76 passed, console clean**.
 
-History of that final run: the first run on the final build gave 74 / 76 — both failures were the 360 × 800 mobile case (`T20`): the stage hint was read before its fade-in and the rotation check after a fixed 500 ms sleep, which was not enough at that frame rate. The same checks passed at 390 × 844 (`T19`). The `mobileChecks` helper in `qa/v04.mjs` now polls for the hint (up to 5 s) and for the layout switch after each rotation (up to 4 s) instead of using fixed sleeps; the re-run passed 76 / 76 with no game code change. Only row 11 of §28 records this.
+History of that final run: the first run gave 74 / 76; both failures were the 360 × 800 case (`T20`) that read the hint and the rotation too early (fixed sleeps at that frame rate). `mobileChecks` in `qa/v04.mjs` now polls for the hint and the layout switch; the re-run passed 76 / 76 with no game code change (row 11 of §28).
 
 **Collapsing floor (FakeFloor)**
 - T1: audio unlocks on a click (`audio.ready` true). Standing on f1 in stage 06: state `warning`, body still solid, `trap:warning { trap: 'fakeFloor', id: 'f1', delay: 1 }`. Collapse happens 1.0 s later on the game clock (`trap:triggered` timestamp minus `trap:warning` timestamp). Body is non-solid while collapsing. Standing on it at collapse kills with reason "The floor gave way beneath you." (`player:died { trap: 'fakeFloor' }`); the death screen shows the same line. RETRY respawns at x 2.2 and f1 is `solid` / solid again.
@@ -74,11 +74,8 @@ The bot uses the same helpers as `qa/play.mjs` (virtual input + real button clic
 ## 26. Regression runs on the v0.4 build
 
 - **`qa/play.mjs` (stages 01–05, 480 × 270):** first run failed at stage 01 "land P4" because the renderer had dropped to ~15.8 fps and the bot overshot onto the portal (`state=complete`, x 56.89) before the landing check. The immediately repeated run cleared **all five stages, 0 deaths, 3 stars each, console clean** — scores 700 / 700 / 950 / 700 / 2600, times 7.88 / 8.06 / 6.04 / 13.32 / 23.42 s; stage 05 best combo 4 / MEGA; the results screen then offered `06 / COLLAPSE`. Stage layouts and movement code were not changed; this is the same frame-accurate-bot sensitivity noted in 0.3.
-- **`qa/v03.mjs` (v0.3 suite, 104 checks):** two runs on the v0.4 build gave **103 / 104** and **101 / 104** (the script's logo check was updated from 0.3 to 0.4; nothing else changed).
-  - Run 1 failed only `B9 390x844: simulation keeps running in portrait (timer advances)` — `runTime 0.28 -> 0.28` in the script's fixed 400 ms window.
-  - Run 2 failed `B9` again and `F3 multi-touch walk + jump reached the plate` (joint overshoot: x 18.91 vs the plate centre 17.8 — the touch flow reached the plate and the tutorial did advance to 2 / 4, the script's final x window was missed) and `F8 echo plate feedback` (plate light 0.59 vs the 0.62 threshold at the sampled moment of the pulse; toast, flash 0.89 and `echo:interact` were present).
-  - Follow-up check for B9: a dedicated headless run at 390 × 844 DPR 3 held for 3 s measured 32 animation frames (~10 fps) and `runTime` 0.13 → 1.42 in virtual landscape, `state: playing`. The portrait simulation does run; the 400 ms window in the old script simply falls between frames at software-renderer speed. These are timing-window checks in the test script, not observed gameplay regressions; the same checks passed on v0.3 in the previous session's faster run.
-- Earlier v0.1 scripts (`qa/flows.mjs`) were not re-run in 0.4; the Director / fake-floor / echo-limit behaviours they covered are covered by §24 and v0.3 §26 above, except Director crush and `revealRoute`, which are unchanged since 0.1 and not re-tested here.
+- **`qa/v03.mjs` (v0.3 suite, 104 checks):** two runs on the v0.4 build gave **103 / 104** and **101 / 104** (only the logo check was updated from 0.3 to 0.4). Failures: `B9` (portrait timer advance in a fixed 400 ms window), `F3` (touch flow overshoot x 18.91 vs plate centre 17.8) and `F8` (plate light 0.59 vs 0.62 threshold). A dedicated 3 s run at 390 × 844 DPR 3 measured 32 frames (~10 fps) and `runTime` 0.13 → 1.42 with `state: playing`. These are timing-window checks in the old script, not observed gameplay regressions.
+- Earlier v0.1 scripts (`qa/flows.mjs`) were not re-run in 0.4; Director crush and `revealRoute` are unchanged since 0.1 and not re-tested here.
 
 ## 27. Build output (v0.4)
 
@@ -135,3 +132,134 @@ Live check on https://samisam8.github.io/AFTERMATH/ after that run:
 - The live bundle contains the strings `PROTOTYPE 0.4` and `ALL TEN STAGES CLEARED`, and `https://samisam8.github.io/AFTERMATH/assets/index-Ck2egDaQ.js` returns them.
 
 Not done on the live site: the Playwright QA scripts (`qa/v04.mjs`, `qa/v04play.mjs`, `qa/play.mjs`, `qa/v03.mjs`) were run against the local production build on `127.0.0.1:4173`, not against the GitHub Pages URL. `qa/live.mjs` exists for a live smoke check but was not re-run in 0.4; a manual browser check of the live menu and stage 10 is still open.
+
+
+---
+
+# PART 6 — v0.3.1 THE BETRAYAL REDESIGN tests
+
+Environment: headless Chromium (`chromium-headless-shell` 1.56.1 through `playwright-core` 1.56.1), software WebGL (ANGLE + SwiftShader), Node v24, production build (`npm run build`) served from `dist/` by a small static server on `http://127.0.0.1:4180/`. The QA scripts (`qa/v031.mjs`, `qa/v031play.mjs`, and the older `qa/v04*.mjs`, `qa/play.mjs`) are local and git-ignored. Frame rate in this sandbox is 5–10 fps at 1280 × 720 and ~15–22 fps at 480 × 270; it is not representative of real hardware.
+
+Audit build: the v0.4 production build `index-Ck2egDaQ.js` (ten old stages). v0.3.1 build: `dist/assets/index-DWWQ7wzv.js` (739.09 kB, gzip 187.93 kB) and `index-CH_emITQ.css` (30.64 kB). The suites were first run on an earlier build of the same sources, `index-XrsXUVX2.js` (738.97 kB, gzip 187.87 kB); after the final small source change they were re-run on `index-DWWQ7wzv.js`, which is the bundle served by GitHub Pages (see §33, §34 and §40).
+
+## 32. Audit of the ten old levels (bot evidence)
+
+Method: two scripted bots on the v0.4 production build, one run each (no parallel browser, so the software renderer keeps its frame rate). `qa/v04play.mjs` played stages 06–10 (`/tmp/audit-v04play.log`), `qa/play.mjs` played stages 01–05 (`/tmp/audit-play.log`, the first parallel run failed stage 01 at ~10 fps and was repeated alone). Both bots hold RIGHT, press JUMP at fixed x positions and click the real NEXT button. They do **not** read the level or react to anything except the fixed schedule. "Completable without understanding" is therefore directly observed: a fixed input script finishes the stage.
+
+| Stage (old) | Idea | Bot result (time, score) | Completable without understanding |
+| --- | --- | --- | --- |
+| 01 AWAKENING | move, jump, four soft platforms | CLEARED, 0 deaths, 3 stars, 8.03 s, 700 | Yes (fixed script) |
+| 02 FIRST BETRAYAL | collapsing-floor bridge, hidden stone | CLEARED, 0 deaths, 3 stars, 7.98 s, 700 | Yes |
+| 03 THE ECHO | echo holds a plate for a locked door | CLEARED, 0 deaths, 3 stars, 5.68 s, 950 | Yes (tutorial gives every step) |
+| 04 FALSE PATH | patrol wall, phantom platforms, dormant floor | CLEARED, 0 deaths, 3 stars, 13.32 s, 700 | Yes |
+| 05 RESONANCE | pillars, linked plates, gravity, receivers | CLEARED, 0 deaths, 3 stars, 22.14 s, 2600 | Yes |
+| 06 COLLAPSE | five collapsing floors | CLEARED, 0 deaths, 3 stars, 7.06 s, 700 | Yes |
+| 07 THE WALL | patrol wall, blocker wall, pop wall | CLEARED, 0 deaths, 3 stars, 13.92 s, 700 | Yes |
+| 08 PHANTOM | periodic, contact, proximity phantoms | CLEARED, 0 deaths, 3 stars, 11.58 s, 700 | Yes |
+| 09 GRAVITY | zone plate, proximity plate, sleeper plate | CLEARED, 0 deaths, 3 stars, 12.78 s, 700 | Yes |
+| 10 BETRAYAL | all four traps plus one echo plate | CLEARED, 0 deaths, 3 stars, 15.06 s, 950; Director `hint-phantom`, combo 2 / x2 | Yes |
+
+Audit conclusion (from these numbers, not from opinion): every old stage was cleared **first try, with 0 deaths and 3 stars, in 5.7–22.1 s** by a fixed input script with no feedback. Echo appeared in three stages but always as "stand on the plate and press E", which the tutorial line already told the player. No stage needed the player to *understand* anything; the stages were short, readable reaction tests. Checked by bot: completion, deaths, stars, time, score, console. Not checked by bot: how a human reads each surprise (reasoning only).
+
+## 33. Six-stage bot playthrough — `qa/v031play.mjs` (all six cleared, 0 deaths, 3 stars each, console clean)
+
+The bot plays through the real game loop at 480 × 270: input through `InputManager.setVirtual()`, real clicks on NEXT; jumps are frame-accurate in-page checks. Log: `/tmp/qa-v031play.log`. Final run:
+
+| Stage | Bot actions | Time | Score | Deaths | Stars | Director fired | Save after |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 01 TRUST | run, jump 8.6, run through the open d1, jump 19.5, portal | 4.61 s | 825 | 0 | 3 | off | version 2, unlocked 2 |
+| 02 DOUBT | run, jump 8.6, turned at the decoy ring (x 26.2) and moved to the basement (3, −5.58), run, jump 8.6, portal | 6.76 s | 950 | 0 | 3 | off | unlocked 3 |
+| 03 FALSE PATH | drop off the left edge to the lower floor (x 10.85, y −4.58), sB at 19.2, step into gt1, gravity flips, on the ceiling at (28.82, 5.18) with dB open, gravity restores, land, through dB, portal | 8.60 s | 825 | 0 | 3 | off | unlocked 4 |
+| 04 MEMORY | jump, stand on sE1 (12.4), ECHO, echo holds sE1 and d1 opens after 1.53 s, run to sE2 (20.7), **wait 2.5 s**, ECHO, echo reaches sE2 3.05 s after the press, player reaches the gate 7.95 s after the press with d2 still open, through d2, jump 81.5, portal | 18.39 s | 1000 | 0 | 3 | `hint-wait` | unlocked 5 |
+| 05 PARADOX | walk through gtE (nothing: gtE idle, d2 closed), jump 9.4, stop at 23.2, ECHO: gtE fires, gravity −1, d2 opens, gravity restores (y 0.42, d2 open), jump 55.4, through d2, portal | 13.50 s | 1025 | 0 | 3 | `hint-echo-zone` | unlocked 6 |
+| 06 BETRAYAL | jump 7.5, sE1 at 12.2, ECHO, sP1 at 22.7, echo on sE1 + player on sP1 → d1 opens, through d1, jump 29.4, across f1/f2 (both `warning` at x 40.24), jump 43.5, into gt1 at 48.8, gravity −1 at 49.44 with d2 open (`firedOnce` true), on the ceiling, landed at x 72.7 on f3 (66–74), ran across it, d2 already open, portal | 12.66 s | 950 | 0 | 3 | none (not triggered) | unlocked 6 |
+
+- Results screens: each stage shows its own name; after stage 06 there is no NEXT button and the finale line `ALL SIX STAGES CLEARED. THE WORLD HAS NOTHING LEFT TO BETRAY. FOR NOW.` is shown.
+- Console: clean (no error and no warning in the whole run).
+
+**Re-run on the final build `index-DWWQ7wzv.js`** (the same bundle that GitHub Pages serves; log `/tmp/qa-v031play-final.log`, 480 × 270): **all six stages CLEARED, 0 deaths, 3 stars each, console clean**. Times 4.61 / 6.79 / 8.64 / 18.57 / 13.53 / 12.71 s, scores 825 / 950 / 825 / 1000 / 1025 / 950, save version 2 with unlocked 6; the finale line was shown after stage 06. Director fired `hint-wait` (stage 04, echo arrived 3.07 s after the press, d2 open when the player arrived at x 79.63) and no other event. The numbers differ from the table above only by frame timing in the software renderer.
+
+## 34. Acceptance checks — `qa/v031.mjs` (94 / 94 passed, console clean)
+
+Log: `/tmp/qa-v031.log`. Run at 1280 × 720 for game logic, 390 × 844 / 360 × 800 / 844 × 390 for touch. Every check names what it observed; a failed check prints the game state.
+
+**A. Menu, campaign list, save (5 checks).** Logo line `SAKKA LABS / v0.3.1 — THE BETRAYAL REDESIGN`; fresh save version 2, unlocked 1; LEVELS shows **exactly six cards** `TRUST | DOUBT | FALSE PATH | MEMORY | PARADOX | BETRAYAL`, only stage 01 unlocked; a hand-written version-1 save (`unlocked: 10`, stages 01 and 07 completed, `sfx: false, master: 0.3`) reloads as version 2, `unlocked: 1`, zero completed stages, settings kept (`sfx` false, master 0.3).
+
+**B. TRUST: honest rules, death, retry, pause, restart (13 checks).** Stage starts as TRUST; Director off; HUD shows no REC (echo off) and pressing ECHO creates no echo and shows the "asleep" hint; d1 closed before the plate; s1 opens d1 and the gate stays open right after release and closes after the 0.7 s grace when nobody holds it; walking into the first gap without jumping kills: `state dead`, death title BETRAYED, reason "You fell into the void.", RETRY present, deaths 1; `R` retries at once at the start with deaths kept and the timer kept; `Escape` pauses; RESTART STAGE gives deaths 0 at the start.
+
+**C. DOUBT: decoy exit (11 checks).** Decoy active and Director off at start; jumping the first gap reaches the upper road; touching the decoy leaves the player **alive at 0 deaths in the basement (x < 6, y < −5)**, decoy inactive, toast exactly `THE EXIT WAS A LIE`; the real exit sits behind gate d2 (closed) and plate s2; the basement plate opens the gate and the real exit completes the stage; the results screen shows DOUBT and NEXT `03 / FALSE PATH`; NEXT starts stage 03. Bypass attempt: a scripted double jump over the decoy to reach the right edge did **not** complete the stage and never reached the basement exit (the player fell and died). Console clean.
+
+**D. FALSE PATH: dead end, no soft-lock (7 checks).** Start: dB closed, sB unpressed. Cyan plate sA opens dA only (dB stays closed). Jumping the gap into the empty upper room G2 and pushing on dB for 3.5 s: not complete, x < 36.8, dB closed. The cyan gate dA is still open after that time (changed from 3.0 s to 999 s during QA, see §37). Walking and jumping back out of the room reaches the cyan plate area alive.
+
+**E. MEMORY: echo-only plate, tutorial, patience rule, retry (13 checks).** Start: echo on, REC label and ring visible, tutorial card visible with kicker `THE VIOLET PLATE`. The player stands on sE1 and waits: sE1 stays inactive and d1 stays closed (not a weight plate). ECHO creates echo 1 and restarts the recorder. The echo re-walks the path and holds sE1, d1 opens, toast `ECHO 1 HOLDS THE PLATE`; the tutorial completes (`tutStep` 1, class `tut-finished`). The echo fades after its 4 s hold: plate released, d1 closed, no echoes left. **Patience rule:** on the runway, pressing ECHO straight away (no wait) ends with **d2 closed when the player arrives at x 79.4**, and pushing on the closed gate for 0.8 s does not open it or pass it. RESTART resets the stage (start, no echoes, recorder running, deaths 0). Console clean.
+
+**F. PARADOX: echo-triggered gravity zone and latched trigger gate (9 checks).** Start: echo on, d2 closed, gtE idle. The player walks through gtE: no flip, gtE idle, `firedOnce` false, d2 closed. After d1 the recorder is longer than 2 s and d2 is still closed. ECHO: the echo wakes gtE; `firedOnce` true, gravity −1, **d2 open**; gravity restores with the player on the floor (y 0.42) and d2 stays open while gtE is no longer active. Bypass attempt on a fresh attempt without ECHO: the gap before G2 can be jumped, the player pushes on the closed d2 for 1.2 s and stays at x < 60.2, not complete, d2 closed. Console clean.
+
+**G. BETRAYAL: two plates, one gate, no bypass (8 checks).** Start: echo on, d1 and d2 closed. sE1 ignores the player. ECHO pressed on the violet plate, the player steps off and waits: the echo holds sE1 alone and **d1 stays closed**. Running to sP1 (22.7): both plates held, d1 opens; the player runs through to x ≥ 26.2. Bypass attempt on a fresh attempt without ECHO: the player holds sP1, pushes on d1 and is blocked at x 24.86 (25.2 − 0.34), d1 closed, not complete. Console clean.
+
+**H. Director review (5 checks).** Director off in TRUST and DOUBT (`enabled: false`, no events). In FALSE PATH, MEMORY, PARADOX and BETRAYAL every event's action type is `hint` (no timing change, no arm, no reveal). `?director=0` turns it off. On the MEMORY runway plate the `hint-wait` event fires with `kind: 'hint'` and the stage rules are unchanged: d2 closed, `stayOpen` 0.3, sE2 `onlyEcho` true. Console clean.
+
+**I. Mobile virtual landscape, 390 × 844 and 360 × 800 (8 checks each).** `body.virtual-landscape`, `dataset.layout = virtual`, logical size 844 × 390 / 800 × 360, app transform `matrix(0, 1, -1, 0, 390/360, 0)`, app rect fills the physical screen, no scroll, `viewport` `portrait: true, virtual: true`, canvas backing store 844 × 390 / 800 × 360, camera aspect 2.164 / 2.222; menu shows the v0.3.1 title; PLAY is inside the physical viewport and `elementFromPoint` at its centre returns the button; a real `touchscreen.tap` there starts stage 01 as TRUST; RIGHT and JUMP are hit-testable at their physical centres and at least 54 px wide; a real CDP `touchStart` held on RIGHT (through the rotation) moves the player by more than 1.5 units and `touchEnd` stops it (|vx| < 0.01, position unchanged after release); console clean. Screenshots saved: `qa/shots/v031-virtual-390x844.png`, `v031-virtual-360x800.png`.
+
+**J. Native touch landscape, 844 × 390 (2 checks).** `dataset.layout = native`, stage 01 runs, no horizontal scroll, console clean.
+
+## 35. Director in the campaign
+
+Checked in H (§34) and by reading the six stage files: `director.enabled` false in `trust.js` and `doubt.js`; each of `falsepath.js`, `memory.js`, `paradox.js`, `betrayal.js` has `maxEvents: 2` and exactly two events whose action is `{ type: 'hint', text }`. The Director code (`TrollDirector.js`) was not changed in v0.3.1 apart from what was already recorded for the v0.4 build. Hints fired during the bot run: `hint-wait` (stage 04), `hint-echo-zone` (stage 05). No other event fired in the clean run.
+
+## 36. Build output (v0.3.1)
+
+`npm run build` (Vite 8.4.6): `dist/assets/index-DWWQ7wzv.js 739.09 kB` (gzip 187.93 kB; the v0.4 build was 740.63 kB), `dist/assets/index-CH_emITQ.css 30.64 kB`, `dist/index.html 1.12 kB`. A rebuild from the pushed sources gives the same file name and the same SHA-1 (`5fe4320c…`) as the live GitHub Pages bundle. Runtime dependency count is still one (`three`). `package.json` version `0.3.1`.
+
+## 37. Corrections made while bringing the v0.3.1 tests to green
+
+| # | Item | Cause | Correction |
+| --- | --- | --- | --- |
+| 1 | Bot died at x 22.77 in TRUST | The bot script forgot the second gap jump (20–23). Game data was correct | Bot jumps at 19.5 |
+| 2 | FALSE PATH: the bot passed the open purple gate and fell into the void at x 65 | The gate column above the open slab was empty: on the ceiling the player slipped under the lintel (bottom 6.2, ceiling underside 5.6) and floated past the alcove when gravity returned | **Game data changed:** added a solid lintel (`x 37, top 12, h 7.0` → 5.0 … 12.0) that closes the column above the gate, and raised the purple gate's `stayOpen` from 5.5 to 9.0 s. The ceiling rider is now stopped at x 36.66 and lands in front of the open gate |
+| 3 | FALSE PATH: a player could be trapped in the empty room G2 (gate dA closed at 3 s behind them; check D6) | `dA` had `stayOpen: 3.0` and the plate is outside the room | **Game data changed:** `dA.stayOpen = 999` (stays open once pressed). D6/D7 check the way back is always open |
+| 4 | MEMORY: pressing ECHO at once was only ≈ 0.2 s short of the gate | The gate was 7.4 s of running from the plate | **Game data changed:** d2 moved from 76 to 80 (g1 to 82, gap 82–85, g2 85–97, exit 92.5), so an immediate press fails by ≈ 0.9 s and a 2.5 s wait gives ≈ 1.6 s margin. Check E10 proves the immediate press fails |
+| 5 | BETRAYAL: the landing after the ceiling ride fell past f3 (x 64–69); the delayed consequence did not happen | The landing x (measured 72.7) is set by the ride; f3 was too small and too far left | **Game data changed:** f3 is now 66–74 with a 1.35 s fuse (running across 8 units takes 1.08 s), g4 is 62–84, d2 at 79, exit 82.5. The bot lands on f3 |
+| 6 | Check G: "both plates" test pressed ECHO at the cyan plate and then could not walk back left through the closed d1 | The test order was wrong; the game was right | Check now presses ECHO on the violet plate first, steps off, waits for the echo, then runs to the cyan plate |
+| 7 | Check D7 / G4: `stopAt()` only works when moving right | A test helper that waits for `x >= n` ran while walking left | Leftward moves use an explicit `x <= n` wait; `stopAt()` now always releases RIGHT, even after a timeout |
+| 8 | Checks failed with `gravity: undefined` | The probe read `game.gravitySign`; the field is `player.gravitySign` | Probe fixed |
+| 9 | Check title/overlay reads returned `PAUSED` / not complete | Several `.panel-title` nodes exist (pause, death, results); the check read the first one, and fixed sleeps were too short at 5–10 fps | Scoped queries to `.results-screen.is-active` and polled for the state instead of sleeping |
+| 10 | Mobile touch check failed at first (x moved 0.73 in 450 ms, kept moving 0.25 s after release) | Wall-clock sleeps are unreliable at software-renderer speed in the rotated layout | Check I7 now polls the player position and velocity: move > 1.5 units while held, abs(vx) < 0.01 after release, no movement in the next 300 ms |
+| 11 | Check I1 read `--vland-w` as `844px` and compared with `844` | Computed style returns px | Compare `parseFloat` |
+
+Rows 2–5 changed game data; the rest are QA-script corrections. No correction weakened a check: where a level was too forgiving (rows 3, 4, 5) the **level** was changed, not the check.
+
+## 38. Not tested in v0.3.1 (honest gaps)
+
+- **Human playtest:** none. First-clear times, deaths and the *feeling* of the six stages are unknown. The bot times (4.6–18.4 s) are not a difficulty measure.
+- **Difficulty claim:** "harder through reasoning" is supported by (a) the audit showing a fixed script cleared every old stage, (b) the new stages failing when the key action is missing (E10, F2, F8, G4, G7, D5) and (c) the need for the right order (wait before ECHO, echo before the far gate). It is not measured on people.
+- **Real devices, other browsers, real touchscreens, real GPUs:** not tested (software WebGL only, as in 0.3 and 0.4).
+- **Sound by ear:** not auditioned; only "no exception, audio context running".
+- **Screenshots:** five v0.3.1 captures were opened and looked at (`v031-stage03-ceiling.png`, `v031-stage04-gate.png`, `v031-stage06-ceiling.png`, `v031-virtual-390x844.png`, `v031-death.png`). No clipping or broken layout was seen. The rest were not reviewed visually.
+- **Stage 03 FALSE PATH without the Echo** was checked in pieces (dead-end room, no soft-lock), not in one continuous bot run; the full route is covered by §33.
+- **Director hints not individually triggered:** `hint-colour`, `hint-below`, `hint-after-death`, `hint-pacing`, `hint-violet`, `hint-ceiling`. They use the same code as `hint-wait` and `hint-echo-zone`; the action types are checked in H2.
+- **Long sessions / memory:** not tested. **Multi-touch in virtual landscape in v0.3.1:** not re-run in this version (v0.3 covered it in the earlier build; touch moved the orb and buttons hit-test in §34 I).
+- **Old stages via the legacy folder:** the files were moved and their import path fixed, but they are not imported, so no test runs them. They remain as history only.
+
+## 39. Review of screenshots and known issues (v0.3.1)
+
+- The five screenshots listed in §38 showed the neon look, the HUD, stage numbers and names of the new campaign and no layout error.
+- Known issue (minor): the first hint line of TRUST says "Move with A / D or the arrow keys..." even in touch mode. Touch players see the on-screen buttons, so this is cosmetic.
+- Known issue (by design): in 06 BETRAYAL the landing after the ceiling ride depends on how long the player runs on the ceiling; a player who leaves the ceiling too early falls into the pit 52.5–62 and dies with the void reason, and can retry at once.
+- Known issue (by design): in 04 MEMORY, pressing ECHO on the runway without waiting gives a too-short hold; pressing it again after the wait starts a fresh recording, which is the intended recovery.
+- Known issue (minor): the Director hint line and the area hint line share the bottom hint area; a Director hint replaces the area hint until it expires.
+
+## 40. GitHub Pages deployment (v0.3.1)
+
+The v0.3.1 work was pushed to `Samisam8/AFTERMATH` `main` in small commits through the GitHub file tools (mechanics, campaign data, UI, legacy folder, docs). The legacy move was done with one commit that adds the copies under `src/world/levels/legacy/` and deletes the old paths. Checked on 2027-01-02 with the Actions API:
+
+`curl -s "https://api.github.com/repos/Samisam8/AFTERMATH/actions/workflows/deploy.yml/runs?per_page=5"`
+
+Run 89 (head `aaeb5ae`, `Docs: TECHNICAL_SPEC for v0.3.1 …`, the last code+doc commit at the time of the check) ended `completed` / `success`; the runs before it (87, 88) were also `success`.
+
+Live check on https://samisam8.github.io/AFTERMATH/ after that run:
+
+- `index.html` references `assets/index-DWWQ7wzv.js` and `assets/index-CH_emITQ.css`, the same file names as the local production build (§36).
+- The live bundle `https://samisam8.github.io/AFTERMATH/assets/index-DWWQ7wzv.js` is byte-identical to the local `dist/assets/index-DWWQ7wzv.js` (same SHA-1) and contains `v0.3.1`, `THE BETRAYAL REDESIGN`, the six stage names (`TRUST`, `DOUBT`, `FALSE PATH`, `MEMORY`, `PARADOX`, `BETRAYAL`), `THE EXIT WAS A LIE` and `ALL SIX STAGES CLEARED`.
+
+Not done on the live site: the Playwright QA scripts were run against the local production build served on `127.0.0.1:4180`, which is the same bundle the live site serves, not against the GitHub Pages URL itself. A manual browser check of the live menu and the six stages is still open.
