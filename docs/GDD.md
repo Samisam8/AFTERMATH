@@ -1,6 +1,8 @@
-# AFTERMATH – THE WORLD BETRAYS YOU · Game Design Document (Prototype 0.4 — BETRAYAL EXPANSION)
+# AFTERMATH – THE WORLD BETRAYS YOU · Game Design Document (v0.3.1 — THE BETRAYAL REDESIGN)
 
-Studio: SAKKA LABS · Version 0.4.0 · v0.3 design sections stay as history and still apply unless a 0.4 section says otherwise.
+Studio: SAKKA LABS · Version v0.3.1 — THE BETRAYAL REDESIGN
+
+**Reading note.** v0.3.1 follows the v0.4 BETRAYAL EXPANSION build in the repository history. Every mechanism of v0.4 is still in the code (section 4 and section 12 keep the details), but the campaign is now the **six redesigned stages** of section 7 and section 13. The ten old stage layouts in the tables below are history only (`src/world/levels/legacy/`). Sections 1–6 and 8–12 stay valid unless section 13 says otherwise.
 
 ## 1. Vision and pillars
 
@@ -96,6 +98,8 @@ Fairness gates in code: never fires while dead, never during cooldown, `armTrap`
 
 Disable / limit controls for tutorial and testing levels: a stage with no `director` block or `director: { enabled: false }` has no Director (stages 01, 06, 08); `?director=0` on the URL turns the Director off for every stage; `aftermath.director.setDisabled(true)` does the same from code.
 
+**Director in the v0.3.1 campaign (hint-only).** The six new stages give the Director **only `hint` actions**. No event in `trust.js` … `betrayal.js` may change a trap timing, arm a trap, reveal a route, activate a platform or give energy, so the Director can never break or soften a scripted deception. The Director is off in 01 TRUST and 02 DOUBT. It has two hint events in each of 03 FALSE PATH (`hint-colour`: 5 s in the dead-end room; `hint-below`: 5 direction reversals on the upper road), 04 MEMORY (`hint-wait`: 3 s on the runway plate; `hint-after-death`: one death past x 18), 05 PARADOX (`hint-echo-zone`: 8 s in the area after door d1; `hint-pacing`: 4 direction reversals at the gap before G2) and 06 BETRAYAL (`hint-violet`: 3 s on the violet plate; `hint-ceiling`: one death past x 44). All v0.4 conditions and gates stay in the code for data files that use them; `?director=0` still turns it off for every stage.
+
 Events shipped (0.1–0.3):
 
 | Stage | Event | Trigger | Action |
@@ -126,24 +130,37 @@ Events shipped in 0.4:
 | 10 | `hint-gravity` | 1 gravity-trap failure | hint |
 | 10 | `hint-phantom` | 1 phantom-platform dodge | hint |
 
-## 7. Stages
+## 7. Stages (v0.3.1 — THE BETRAYAL REDESIGN)
 
-Target length 30–90 s for a new player. Par values drive the star rating.
+Target length 30–90 s for a new player. Par values drive the star rating. All six stages are short, all six can be retried at once, and every combination is introduced before it is used: the echo-only plate (04) comes before the echo-triggered zone (05), and the two-plate echo door (04) comes before the two-plate gate that needs an echo and the player together (06).
 
-| Stage | Par time | Par deaths | New idea | Route (short) |
+| Stage | Par time / deaths | Echo | New idea | Route (short) |
 | --- | --- | --- | --- | --- |
-| 01 AWAKENING | 22 s | 0 | move, jump, double jump, one-way soft platforms | G0 → gap → G1 → jump up through P1 (top 2) → double jump to P2 (top 5) → P3 → P4 (top 4) → G3 → portal |
-| 02 FIRST BETRAYAL | 26 s | 1 | FakeFloor bridge, warnings, hidden stone | jump f1, land on f2, jump over f3 → G1 → jump to f4, run onto G2 → full jump over f5 → G3 → portal |
-| 03 THE ECHO | 28 s | 1 | echo holds a pressure plate for a locked door | jump to G1 → stand on plate s1 → press E → run to the closed door d1 → echo arrives and holds s1 → door opens → portal |
-| 04 FALSE PATH | 38 s | 2 | MovingWall, PhantomPlatform, dormant FakeFloor | wait for mw1 to rise → cross → pp1 (vanishes 0.5 s after landing: keep moving) → pp2 (periodic, run it in rhythm) → G2 → f1 (dormant unless armed) → wait for mw2 → portal |
-| 05 RESONANCE | 65 s | 3 | pillars, linked plates, gravity flip, Receiver chain | charge ED1 + ED2 (releases a sequence pulse and fills energy to 50) → press E on s1, press E on s2 → linked plates open d1 and add combo → ED3, ED4 → jump into the gravity zone, walk the ceiling to the gate, fall when gravity returns → pulse near x 60: n1 and n2 light, n2 relays to the sealed n3 → 3 signals open d2 → portal |
-| 06 COLLAPSE | 24 s | 1 | collapsing floors with different fuses | run f1 (1.0 s) → f2 (0.75 s) → G1 → f3 (0.65 s) → f4 (0.9 s) → G2 → f5 (0.85 s) → G3 → portal. Keep running; a fallen floor returns after ~1.7 s |
-| 07 THE WALL | 32 s | 2 | telegraphs, a blocker wall and a pop wall | wait for mw1 (patrol) to rise → jump to G2 → at x 29.5 two walls wake up: mw2 closes the gap behind you for good, mw3 pops up ahead (0.6 s telegraph, 0.9 s rise, 2.0 s hold, sinks back) → jump the last gap → portal |
-| 08 PHANTOM | 30 s | 2 | periodic, contact and proximity phantoms | let pp1 (periodic 2.8 / 1.0 s) reach a fresh solid phase and run it → jump to G2 → run over pp2 (contact, 0.9 s fuse) without stopping → stop before pp3 (proximity, range 3): it warns, fades, returns; cross in the 1.6 s solid + 0.6 s warning window → portal |
-| 09 GRAVITY | 36 s | 2 | zone, proximity and director-armed gravity plates | step into gt1: warning, rise, walk the ceiling, fall back safe → jump to G2 → gt2 starts when you get close: ride the ceiling and land → portal. Three idle jumps on G1 make the Director arm the sleeper plate gt3 |
-| 10 BETRAYAL | 60 s | 4 | all four trap types plus the Echo | f1, f2 (keep running) → stand on plate s1, press E, run to closed gate d1 → the echo holds s1 and the door opens → wait for pp1's fresh solid phase, cross, jump the gap → G2a → f3 → G2b → jump to G3 → gt1 flips gravity, ride the ceiling and land by the portal (x 61) |
+| 01 TRUST | 18 s / 0 | off | The honest room: a plate opens the door beside it, a gold ring is the exit | G0 (0–9) → jump the 3-unit gap → G1 (12–20): stand on cyan plate s1 (13–15.4), d1 (x 17, stayOpen 0.7 s) opens → jump the gap 20–23 → G2 (23–38) → exit (34) |
+| 02 DOUBT | 32 s / 0 | off | **Decoy exit**: the gold ring at the end of the upper road is a lie | G0 → jump → G1: s1 opens d1 (18.5, 0.7 s) → the gold ring at x 26.2 looks like the exit; touching it moves the player to the basement start (3, −6), no damage → Gb0 → jump → Gb1: s2 opens d2 → real exit (24.5, −6) |
+| 03 FALSE PATH | 48 s / 1 | off | A bright dead-end route and a hidden lower route; violet plate, gravity ride, gold ceiling | G0 (0–8) → drop left off the edge to the lower floor (8–29, top −5) → sB (18) opens the purple gate dB (x 37, 9 s grace) → jump into the gravity zone gt1 (25.2, 3.0 s): the orb rises to the gold ceiling (26–38, underside 5.6), run right on the ceiling, gravity returns and drops you in front of the open dB → through dB to G3 (38–46) → exit (42). The short upper road (sA 12 → dA 17.4 → jump to G2 28–37) ends at the closed purple gate; the cyan gate stays open so the room never traps the player |
+| 04 MEMORY | 50 s / 1 | **on** | **Echo-only plates** and the **patience rule**: the echo's 4 s hold starts when the recording ends, so wait on the plate before pressing ECHO | G0 → jump → G1: violet plate sE1 (11–13.2) ignores the player → stand on it, press ECHO; the echo walks the recorded path back to the plate and holds it; d1 (15.2, 0.5 s) opens → run through to the runway: violet plate sE2 (19.5–21.9) → wait on it (about 2.5 s in the bot run), press ECHO → the echo re-walks the runway and holds sE2; d2 (x 80, 0.3 s) opens → run 60 units, through d2, jump the gap 82–85 → G2 (85–97) → exit (92.5). Pressing ECHO at once fails: d2 closes about 0.9 s before the player arrives |
+| 05 PARADOX | 45 s / 1 | **on** | **Echo-triggered gravity zone** near the start latches a far gate open | Walk through the echo-only zone gtE (4.5–7.5, violet ECHO label): nothing happens. Jump to G1, s1 opens d1 (18.4, 0.7 s), run to x ~23 and press ECHO: your echo replays your walk, walks into gtE, gravity flips (2.0 s) and the far trigger gate d2 (60.5, orange) opens for good. Gravity restores, you land on G1, jump the gap 56–59 to G2 (59–70), run through the already open d2 → exit (66) |
+| 06 BETRAYAL | 70 s / 3 | **on** | One gate, two plates, one of them echo-only; two false floors; a gravity ride that opens the last gate; a floor that cracks under your landing | G0 → jump → G1 (10.5–30): violet plate sE1 (11–13.2) + cyan plate sP1 (21.5–23.9) share group `g1` with d1 (25.2, 1.2 s) — all plates of the group must be held → press ECHO on the violet plate, run to the cyan plate; when the echo arrives d1 opens; run through → jump the pit 30–33 → f1 (33–36.5, 0.85 s) → f2 (36.5–40, 0.8 s) → G2b (40–44) → jump to G3 (46.5–52.5) → wait in gt1 (47.5–50.5, 2.8 s): gravity flips, d2 (79) opens with it; run right on the ceiling (46–71), gravity restores, land ahead (over the pit 52.5–62 and on G4 62–84) → f3 (66–74, 1.35 s, wide enough for a running player) → d2 is already open → exit (82.5) |
 
-Layout numbers live in `src/world/levels/stage0*.js` (left edge `x`, surface `top`, width `w`, thickness `h`; y grows upward). Every jump was checked against the movement envelope above (full jump ≈ 5.1 u long, +2.59 u high; double jump adds ≈ 2.05 u; a 1.0 u drop extends the jump to ≈ 5.5 u).
+Layout numbers live in `src/world/levels/{trust,doubt,falsepath,memory,paradox,betrayal}.js` (left edge `x`, surface `top`, width `w`, thickness `h`; y grows upward). Every jump was checked against the movement envelope (full jump ≈ 5.1 u long, +2.59 u high; double jump adds ≈ 2.05 u). Gates use `h ≥ 6.0` so a double jump cannot clear them. The FALSE PATH ceiling starts above the gate column and a solid **lintel** (x 37, 5.0–12.0) closes the column above the open gate, so a ceiling rider cannot float past the exit alcove.
+
+### 7.1 Legacy table (v0.4 ten-stage campaign, kept for history only)
+
+These ten stages are audited in `docs/TESTING.md` §32 and are kept in `src/world/levels/legacy/`. They are **not** loaded by the game.
+
+| Stage | Par time | Par deaths | Old idea |
+| --- | --- | --- | --- |
+| 01 AWAKENING | 22 s | 0 | move, jump, double jump, one-way soft platforms |
+| 02 FIRST BETRAYAL | 26 s | 1 | FakeFloor bridge, warnings, hidden stone |
+| 03 THE ECHO | 28 s | 1 | echo holds a pressure plate for a locked door |
+| 04 FALSE PATH | 38 s | 2 | MovingWall, PhantomPlatform, dormant FakeFloor |
+| 05 RESONANCE | 65 s | 3 | pillars, linked plates, gravity flip, Receiver chain |
+| 06 COLLAPSE | 24 s | 1 | collapsing floors with different fuses |
+| 07 THE WALL | 32 s | 2 | telegraphs, a blocker wall and a pop wall |
+| 08 PHANTOM | 30 s | 2 | periodic, contact and proximity phantoms |
+| 09 GRAVITY | 36 s | 2 | zone, proximity and director-armed gravity plates |
+| 10 BETRAYAL | 60 s | 4 | all four trap types plus the Echo |
 
 ## 8. Scoring, stars, results
 
@@ -156,12 +173,12 @@ Layout numbers live in `src/world/levels/stage0*.js` (left edge `x`, surface `to
 ## 9. UI flows
 
 - **Main menu:** logo, tagline, studio line, PLAY (continues at the highest unlocked stage), LEVELS, SETTINGS, control reminder.
-- **Levels:** ten cards with number, name, tagline, stars and best score/time; locked cards shake and do nothing.
+- **Levels (v0.3.1):** six cards with number, name, tagline, stars and best score/time; locked cards shake and do nothing.
 - **Settings:** SOUND, VOLUME slider, SCREEN SHAKE, PARTICLES, RESET PROGRESS (two-step confirm) and a storage note. The same panel is embedded in the pause menu.
 - **HUD:** stage chip, score chip with combo badge (for example TRIPLE x3), echo pips and recorder meter with a pulsing REC dot (LOCKED when the stage has no echoes), Resonance energy bar with the 50 % pulse mark, timer, pause button, context hint line, tutorial card on stages that define one, and a transient toast line (ECHO 1 IS REPLAYING, ECHO 1 HOLDS THE PLATE, LINKED SWITCHES, DOOR OPEN, GRAVITY INVERTED …). Below 720 px logical width the recorder meter and label are dropped so the bar always fits; below 1100 px the stage name and timer are hidden.
 - **Pause:** RESUME, RESTART STAGE, LEVELS, MAIN MENU, live settings, mini stats.
 - **Death screen:** BETRAYED, the death reason, death count, RETRY (`R` / `Enter`) and MAIN MENU.
-- **Results:** stars, four cells, NEXT STAGE (hidden after stage 10, which shows the finale line), REPLAY, LEVELS, MAIN MENU.
+- **Results:** stars, four cells, NEXT STAGE (hidden after stage 06, which shows the finale line `ALL SIX STAGES CLEARED. THE WORLD HAS NOTHING LEFT TO BETRAY. FOR NOW.`), REPLAY, LEVELS, MAIN MENU.
 - **Virtual landscape (v0.3):** there is no warning overlay. In portrait the whole interface is rotated 90° clockwise and fills the screen; the top of the game sits at the right edge of the phone, so the player turns the phone counter-clockwise to read it upright. Menus, HUD, tutorial and touch controls are all inside the rotated area.
 
 ## 10. Art direction and audio
@@ -181,7 +198,7 @@ Layout numbers live in `src/world/levels/stage0*.js` (left edge `x`, surface `to
 - Screen shake and particles can be turned off; audio can be muted completely.
 - Reduced-motion preferences are respected where the CSS supports them (short transitions, no large camera moves on menu screens).
 
-## 12. Betrayal Expansion design notes (v0.4)
+## 12. Betrayal Expansion design notes (v0.4 build in repository history — mechanisms kept, campaign replaced in v0.3.1)
 
 - **Teaching order.** Each new mechanic gets its own short stage that introduces it alone, then a finale that combines them: 06 Collapsing Floor → 07 Betrayal Wall → 08 Phantom Platform → 09 Gravity Betrayal → 10 all four + the Echo. Stages 06 and 08 have no Director events; 07 and 09 have small, gentle sets; 10 has the full set capped at three events.
 - **Read, then react.** Every dangerous moment has a warning in three channels where possible: shape/colour animation in the world, sound, and HUD text (area hints, toasts). Nothing in the new stages kills without at least a 0.45 s visible and audible telegraph.
@@ -189,3 +206,39 @@ Layout numbers live in `src/world/levels/stage0*.js` (left edge `x`, surface `to
 - **Echo in the finale.** Stage 10 uses the existing echo-plate-door loop from stage 03 as the mid-level gate, so the finale needs the Echo as well as trap reading.
 - **Replay value.** Every new stage is short (par times 24–60 s), has 3-star scoring on time and deaths, and the bot clears each in 7–15 s on a clean run.
 - **Mobile performance.** No new per-frame allocations in the hot path: the new trap state machines are plain fields; telegraph and discovery visuals reuse the geometry created in each trap's constructor; floor embers use the existing pooled particle system.
+
+
+## 13. v0.3.1 — THE BETRAYAL REDESIGN design notes
+
+**Why the campaign was redesigned.** The v0.4 audit (see `docs/TESTING.md` §32) ran a scripted bot on all ten old stages: every stage was cleared with **0 deaths and 3 stars in 5.7–22.1 s**, first try, console clean. The stages were readable, fair and well tuned, but a fixed input script solved them: the puzzles were "wait, then move", not "understand, then choose". The redesign keeps everything that works and changes what the player has to think about.
+
+**The six-stage arc.**
+
+1. **TRUST** teaches the language: a plate opens the door beside it, a gold ring is the exit, the floor is solid. Nothing lies here, so the player starts with a rule set they trust.
+2. **DOUBT** breaks exactly one rule: the exit ring at the end of the upper road is a decoy. It does not kill; it moves the player to the basement, where the real exit waits behind a second plate and door. The lesson is "the obvious exit can lie".
+3. **FALSE PATH** misleads reasoning rather than reflexes. The upper road is short and bright, and it is a dead end. The lower floor is not marked, the violet plate is at the far side, the gravity zone flips the orb onto the gold ceiling and the ceiling ride ends in front of a gate which only the violet plate opened. The cyan gate stays open after it is pressed so the empty room can never soft-lock a player.
+4. **MEMORY** makes the Echo strategic. The violet plate ignores the player; only an echo presses it. The second room adds the **patience rule**: an echo holds a plate for 4 s after the recording ends, so standing on the plate before pressing ECHO makes the hold longer. Pressing ECHO at once closes the gate about 0.9 s before the player reaches it; waiting about 2.5 s gives about 1.6 s of margin.
+5. **PARADOX** makes an earlier action change a later puzzle. The echo-triggered gravity zone near the start cannot be woken by the player. When the echo replays the walk into it, gravity flips once (2 s) and the far trigger gate opens and latches. The player meets the consequence about 35 units later.
+6. **BETRAYAL** combines them: an echo-only plate and a player plate on the same gate, two false floors, a gravity ride that opens the last gate, a hiding floor (f3) under the landing zone and a door that is already open when the player arrives. It uses the Echo as a thinking tool, not as a key.
+
+**Deception mechanics added in v0.3.1.**
+
+| Mechanic | Module / option | Player-visible tell | Fairness |
+| --- | --- | --- | --- |
+| Decoy exit | `world/DecoyExit.js`; level data `decoys[]` (`id, x, top, to: {x, top}`) | Gold ring identical to the portal, except a thin red hairline flickers inside it now and then; touching it shows the red toast **THE EXIT WAS A LIE** | Never damages: it teleports the player onto a safe floor and disappears (one-shot) |
+| Echo-only plate | `Switch` field `onlyEcho: true`, `color` (violet), violet **ECHO** label sprite | Violet pad with an ECHO label; it does nothing when the player stands on it | The tutorial card, the hint line and the label say clearly that only an echo presses it |
+| Trigger gate | `Gate` `mode: 'trigger'`, `source: <trap id>`, latched | Orange slab and an orange frame; opens once its source has fired | Once open it stays open for the rest of the attempt |
+| Echo-triggered gravity zone | `GravityTrap` `trigger: 'echo'`, `firedOnce`; violet **ECHO** label | Violet zone with an ECHO label; the real player walks through with no effect | Fires once and restores gravity safely; it never kills |
+
+**Echo puzzles in v0.3.1 (three stages need the Echo).**
+
+- **04 MEMORY, room 1:** an echo-only plate before a normal gate. The recording starts at the stage start, so the echo walks from the start to the plate and holds it for 4 s; the player runs through the open gate. The echo fades, the plate releases and the gate closes again, which shows the rule before the runway.
+- **04 MEMORY, runway:** the same rule at 60 units of running distance. An immediate ECHO press fails (the hold ends about 0.9 s before arrival); waiting on the plate before pressing extends the recorded hold by exactly that wait. The bot waited 2.5 s, the echo arrived 3.05 s after the press, and d2 was still open 7.95 s after the press when the player reached it.
+- **05 PARADOX:** the echo must be recorded walking **through** the echo-only zone. The zone's ECHO label and the hint line tell the player it answers an echo only. The echo walks through, gravity flips, the far gate latches open. Walking through the zone yourself does nothing.
+- **06 BETRAYAL:** two plates in group `g1` must be held at the same time; sE1 is echo-only and sP1 is a normal plate. The echo stands on the violet plate, the player stands on the cyan plate, and d1 opens. The player then leaves the plate and runs through before the echo fades (stayOpen 1.2 s). A player who never uses the Echo is blocked at d1 (verified, §34 G7).
+
+**Director policy.** In the new campaign the Director is hint-only and off in 01–02. This keeps the designed deception unchanged by the helper system: no timing change, no armed trap, no revealed route. The hints repeat rules the stage already shows (the patience rule in MEMORY, the colour rule in FALSE PATH, the echo rule in PARADOX) and fire at most a few times per attempt.
+
+**Save and progression.** `SAVE_VERSION = 2`, `TOTAL_STAGES = 6`. v0 and v1 saves keep their settings and reset progress to stage 1, because ten-stage progress does not map onto six stages. `unlocked` is 1..6.
+
+**Fair retries.** Every death has a reason line, `R` / `Enter` / RETRY restarts the attempt at once with the same timer and score; RESTART STAGE from pause gives a fresh run. Deaths in the new stages come only from falling into the void (02, 03, 04, 06) or standing on a collapsing floor when it gives way (06, f1–f3).
