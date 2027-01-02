@@ -1,6 +1,6 @@
-# AFTERMATH – THE WORLD BETRAYS YOU · Technical Specification (Prototype 0.4 — BETRAYAL EXPANSION)
+# AFTERMATH – THE WORLD BETRAYS YOU · Technical Specification (v0.3.1 — THE BETRAYAL REDESIGN)
 
-Sections 1–13 describe the v0.3 architecture and still apply; section 14 records what changed in 0.4.
+Sections 1–13 describe the v0.3 architecture and still apply; section 14 records the v0.4 build that is kept in the code, and **section 15 records what changed in v0.3.1 — THE BETRAYAL REDESIGN** (the current release).
 
 ## 1. Overview
 
@@ -41,9 +41,9 @@ Runtime dependencies: `three`. Dev dependency: `vite`. No other packages.
 | World | `world/LevelManager.js` | builds a stage from data, drives kinematics and interactions, hints, timing targets, full unload |
 | | `world/Platform.js` | solid / soft / metal / moving / hidden platforms |
 | | `world/WorldEvents.js` | switches, groups, gates, devices, Receivers, portal |
-| | `world/Switch.js`, `world/EnergyDevice.js`, `world/ResonanceNode.js`, `world/Gate.js`, `world/ExitPortal.js` | individual actors |
+| | `world/Switch.js`, `world/EnergyDevice.js`, `world/ResonanceNode.js`, `world/Gate.js`, `world/ExitPortal.js`, `world/DecoyExit.js` | individual actors (`DecoyExit` is v0.3.1) |
 | | `world/Background.js` | parallax grid, glow blobs, dust, drifting shapes |
-| | `world/levels/*.js` | stage data (ten stages + index) |
+| | `world/levels/*.js` | stage data: `trust, doubt, falsepath, memory, paradox, betrayal` + `index.js` (v0.3.1 campaign); `world/levels/legacy/stage01..10.js` = old ten-stage campaign, not imported |
 | Traps | `traps/TrapManager.js` | creates traps, `get(id)`, `arm(id)`, `adjustTiming(id, opts)`, reset, dispose |
 | | `traps/FakeFloor.js` | collapsing floor: warning (delay), collapse, respawn option, embers and growing cracks |
 | | `traps/MovingWall.js` | patrol wall plus one-shot blocker / pop wall with telegraph, trigger, hold and travel rail |
@@ -135,12 +135,12 @@ When `cooldown <= 0`, the player is alive and `firedCount < maxEvents`, events a
 
 ## 9. Save data
 
-LocalStorage key `aftermath.save.v1`:
+LocalStorage key `aftermath.save.v1` (the key name did not change; **the stored version is 2 since v0.3.1** — see section 15.4):
 
 ```json
 {
   "version": 1,
-  "unlocked": 1,  // 1..10 (TOTAL_STAGES = 10 since 0.4)
+  "unlocked": 1,  // 1..10 (TOTAL_STAGES = 10 in 0.4; 6 and version 2 in v0.3.1)
   "completed": { "01": true },
   "stages": { "01": { "completed": true, "bestScore": 700, "bestTime": 7.9, "stars": 3, "deaths": 0, "maxCombo": 0 } },
   "settings": { "sfx": true, "master": 0.8, "screenShake": true, "particles": true },
@@ -189,7 +189,7 @@ A stage may define `tutorial: { title, done, steps: [{ check, icon, text }] }`. 
 ## 12. QA hooks
 
 - `window.aftermath` is the `Game` instance (used by the automated tests in `docs/TESTING.md`). `aftermath.viewport` exposes `portrait`, `virtual`, `width`, `height`, `lockState`, `refresh()`; `aftermath.hud.tutStep` exposes the tutorial progress; `aftermath.player.recording`, `aftermath.player.recGroup.visible` and `aftermath.player.recLabel.visible` expose the recording mark; each echo exposes `tag`, `colorIndex`, `holding`, `done`. `document.body.classList.contains('virtual-landscape')` and `document.body.dataset.layout` (`virtual` / `native`) show the active layout.
-- URL parameters: `?stage=1..10` starts that stage directly; `?menu=levels` or `?menu=settings` opens that menu view; `?touch=1` / `?touch=0` forces touch mode on or off; `?director=0` (or `off`) disables the Troll Director for every stage.
+- URL parameters: `?stage=1..6` starts that stage directly in v0.3.1 (the old ten-stage build used `1..10`); `?menu=levels` or `?menu=settings` opens that menu view; `?touch=1` / `?touch=0` forces touch mode on or off; `?director=0` (or `off`) disables the Troll Director for every stage.
 - `aftermath.director` exposes `enabled`, `events`, `attempt`, `fired`, `firedCount`, `repeatGap`, `stats` (`trapAvoids`, `trapAvoidsByType`, `trapFailures`, `deaths`, ...) and `setDisabled(flag)`. Trap instances expose `state`, `armed`, `active`, `s` (moving wall sweep 0..1), `cycleT`, `discovered`, `proxArmed`, `rearmT` for QA.
 - `InputManager.setVirtual(action, bool)` is the same entry point the touch buttons use, so scripted input exercises the real gameplay path.
 
@@ -252,3 +252,48 @@ Version 0.4.0. No new dependency, no new trap module, no change to movement, phy
 | 10 BETRAYAL | fakeFloor f1, f2, f3; phantomPlatform pp1 (periodic 2.8 / 1.1); gravityTrap gt1 (zone, duration 2.4); plate s1 + switch gate d1 (stayOpen 0.45) | 4 events, max 3 | on |
 
 Floors under gravity sections are longer than the ceilings above them (stage 09: G2 37–68, ceiling2 38–56; stage 10: G3 50–80, ceiling 50.5–64) so a player who keeps running on the ceiling is still over safe ground when gravity restores. Kill plane and bounds are unchanged in style (`killY: -4.6`).
+
+
+## 15. v0.3.1 — THE BETRAYAL REDESIGN
+
+Version 0.3.1. No rebuild, no Three.js replacement, no new dependency (still `three` + dev `vite`). Movement, physics, the echo timeline, Resonance, the virtual landscape, audio and the trap modules from v0.4 are untouched. Every new field is optional, so the v0.4 stage data in `legacy/` still loads if it is imported again.
+
+### 15.1 Campaign swap and legacy folder
+
+- `src/world/levels/index.js` imports only `trust.js`, `doubt.js`, `falsepath.js`, `memory.js`, `paradox.js`, `betrayal.js` (ids `'01'` … `'06'`, index 1..6). `STAGE_COUNT` is 6.
+- The ten old files moved to `src/world/levels/legacy/stage01.js` … `stage10.js` (import path fixed to `../../../core/Visuals.js`) plus `legacy/README.md`. They are not imported anywhere.
+- Main menu `logo-studio` text: `SAKKA LABS / v0.3.1 — THE BETRAYAL REDESIGN`. `package.json` version `0.3.1`. `ResultsScreen` finale: `ALL SIX STAGES CLEARED. THE WORLD HAS NOTHING LEFT TO BETRAY. FOR NOW.`
+
+### 15.2 New mechanics (small extensions, no new trap module)
+
+| Module | Addition | Notes |
+| --- | --- | --- |
+| `world/DecoyExit.js` (new, ~90 lines) | Gold ring actor with the same look as `ExitPortal`. Data: `decoys: [{ id, x, top, to: { x, top } }]` | `update(dt, playerBody, physics, camera)`: when the player overlaps the ring and it is still active: `player.placeAt(to.x, to.top, physics)`, `camera.snapTo(...)`, `bus.emit('decoy:triggered', { id, x, y })`, ring effect, fade out, `active = false`. A thin red hairline inside the ring flickers (`tell`). No collision body, no death. `WorldEvents` loads them into `this.decoys` and disposes them with the stage; `HUD` listens to `decoy:triggered` for the red toast `THE EXIT WAS A LIE` |
+| `world/Switch.js` | `onlyEcho`, `color` | When `onlyEcho` is true the switch ignores the player body and engages only when an echo body overlaps `zone` (`echoIndex >= 0`). Violet **ECHO** label sprite above the pad (`makeLabelSprite('ECHO', …)`), colour from `color` (default `COLORS.purple`) |
+| `world/Gate.js` | `color`, `mode: 'trigger'`, `source`, `latched` | `mode: 'trigger'` with `source: <trap id>`: `WorldEvents` reads `ctx.traps.get(source)` each step and keeps the gate open while `trap.state === 'active' || trap.firedOnce` (it latches, so the gate stays open after the trap returns to idle). Colour tints the slab and frame (default `COLORS.orange`) |
+| `traps/GravityTrap.js` | `trigger: 'echo'`, `firedOnce` | `trigger: 'echo'` fires only from echo bodies (`body.echo === true`), never from the player. `firedOnce` is set when the zone fires and never cleared during the attempt; a `firedOnce` zone does not fire a second time. Violet **ECHO** label above the zone |
+| `world/WorldEvents.js` | `decoys` array (load / update / dispose); trigger-gate pass reading `ctx.traps` | The trigger-gate pass runs before the switch-group pass. `ctx.traps` is set by `LevelManager` before `world.load` and nulled on unload |
+| `world/LevelManager.js` | `ctx.traps` wiring; `hints[]` accept optional `minY` / `maxY` | Hint lookup can be limited to a y band (not used by the six v0.3.1 stages but available for data) |
+
+Nothing here changes the v0.4 trap behaviour: `FakeFloor`, `MovingWall`, `PhantomPlatform` and the old `GravityTrap` options work as documented in section 14.
+
+### 15.3 Director in the v0.3.1 campaign
+
+The six stage files configure the Director with `hint` actions only (`trust` and `doubt`: `enabled: false`; `falsepath`, `memory`, `paradox`, `betrayal`: `maxEvents: 2`, two hint events each — see `docs/GDD.md` §6). The hint overlay (`#hud-hint` line) shows no lock of its own; the Director writes through `director:event { kind: 'hint', text }` exactly as before. The code still supports all v0.4 actions, and no gate in `TrollDirector` was changed in v0.3.1.
+
+### 15.4 Save format (version 2)
+
+- `SaveManager.SAVE_VERSION = 2`, `TOTAL_STAGES = 6`. `unlocked` is clamped to `1..6`.
+- `migrate(raw)`: missing fields are filled as before. When `raw.version < 2` the stage progress (`unlocked`, `completed`, `stages`) is reset (`unlocked = 1`, `completed = {}`, `stages = {}`) and a flag `oldCampaign: true` records that the save came from the old campaign; `settings` are kept unchanged. The stored `version` becomes 2. A save with `oldCampaign` is treated as a normal fresh save from then on.
+
+### 15.5 Level data conventions used by the six stages
+
+- Platform `top` is the top surface, `h` grows down. Gate and `GravityTrap` `top` is the floor level, `h` grows up (`h ≥ 6.0` blocks a double jump: rise 4.64 u).
+- Ceiling: `top` 8.0, `h` 2.4 → underside at 5.6; the inverted player's centre is `ceiling top − h − 0.42 = 5.18`.
+- FALSE PATH `lintel` platform: `x 37, top 12, w 1.0, h 7.0` → spans y 5.0 … 12.0, overlapping the ceiling and reaching below its underside, so the open gate column is still blocked above the gate slab (`h 6.2` = 0 … 6.2).
+- MEMORY runway numbers: d2 at x 80, exit 92.5, g1 10.5–82, gap 82–85, g2 85–97. Echo hold = `d + 4.0 s` where `d` = recording duration when ECHO is pressed (it includes the wait on the plate). Run from the plate (x ≈ 20.7) to the gate ≈ 8.0 s. With recording `t_a2 + W` (t_a2 ≈ 3.0 s from the start to the second plate, W = waiting time) the gate closes at `t_a2 + W + 4.0 + 0.3` s after the press: W = 0 fails by ≈ 0.9 s, W = 2.5 s passes with ≈ 1.6 s margin.
+- BETRAYAL numbers: d1 25.2 (h 6.0, group `g1` = sE1 + sP1, stayOpen 1.2); f1 33–36.5 delay 0.85; f2 36.5–40 delay 0.8; pit 30–33 and 44–46.5; gt1 47.5–50.5 (warning 0.5, duration 2.8); ceiling 46–71 (top 8.0, h 2.4); g4 62–84; f3 66–74 delay 1.35 (a running player crosses all 8 units in 1.08 s); d2 79 (`trigger`, source `gt1`); exit 82.5.
+
+### 15.6 QA
+
+`qa/v031play.mjs` (bot, six stages) and `qa/v031.mjs` (94 checks) are local and git-ignored like the earlier QA scripts. The bot drives the game through `InputManager.setVirtual()` and real DOM clicks only; the checks read game state through `window.aftermath`. Results and gaps: `docs/TESTING.md` Part 6.
